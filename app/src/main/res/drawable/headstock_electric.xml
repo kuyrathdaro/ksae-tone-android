@@ -1,0 +1,51 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The front of a six-in-a-row electric guitar headstock. Headstock.kt places the pegs and strings. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:aapt="http://schemas.android.com/aapt"
+    android:width="320dp"
+    android:height="420dp"
+    android:viewportWidth="320"
+    android:viewportHeight="420">
+    <path
+        android:pathData="M126,340 C126,324 112,322 110,304 L159,50 C163,28 182,16 204,18 C232,20 246,44 236,68 C228,88 212,96 211,120 C210,152 226,188 222,236 C219,284 194,304 194,340 Z"
+        android:strokeWidth="2"
+        android:strokeColor="#FF9A6E38">
+        <aapt:attr name="android:fillColor">
+            <gradient
+                android:endX="240"
+                android:endY="340"
+                android:startX="110"
+                android:startY="20"
+                android:type="linear">
+                <item android:color="#FFF0CD93" android:offset="0" />
+                <item android:color="#FFE5BA78" android:offset="0.4" />
+                <item android:color="#FFEBC68A" android:offset="0.7" />
+                <item android:color="#FFD3A25F" android:offset="1" />
+            </gradient>
+        </aapt:attr>
+    </path>
+    <path
+        android:pathData="M124,306 C140,220 158,130 176,34 M142,318 C152,230 170,130 196,30 M160,322 C166,240 182,140 216,34 M178,318 C184,250 192,190 196,120 M196,296 C204,260 208,220 206,180"
+        android:strokeWidth="1"
+        android:strokeColor="#38905A1E" />
+    <path android:pathData="M126,344 L194,344 L200,420 L120,420 Z">
+        <aapt:attr name="android:fillColor">
+            <gradient
+                android:endX="200"
+                android:startX="120"
+                android:type="linear">
+                <item android:color="#FF24150F" android:offset="0" />
+                <item android:color="#FF4A3026" android:offset="0.5" />
+                <item android:color="#FF24150F" android:offset="1" />
+            </gradient>
+        </aapt:attr>
+    </path>
+    <path
+        android:fillColor="#FFC9CDD2"
+        android:pathData="M123.5,400 L196.5,400 L196.8,404 L123.2,404 Z" />
+    <path
+        android:fillColor="#FFF3EBD8"
+        android:pathData="M125,335 H195 V345 H125 Z"
+        android:strokeWidth="0.8"
+        android:strokeColor="#FF9C8F74" />
+</vector>
