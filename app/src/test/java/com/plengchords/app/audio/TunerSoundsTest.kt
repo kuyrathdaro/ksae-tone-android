@@ -8,7 +8,7 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
-class ReferenceToneTest {
+class TunerSoundsTest {
     @Test
     fun hasThePitchOfTheString() {
         val detector = PitchDetector(MICROPHONE_SAMPLE_RATE)
@@ -27,5 +27,9 @@ class ReferenceToneTest {
             assertEquals(0, tone.last().toInt())
             assertTrue(tone.maxOf { abs(it.toInt()) } < 32_000)
         }
+        val chime = chime()
+        assertEquals(0, chime.first().toInt())
+        assertEquals(0.0, chime.last().toDouble(), 30.0)
+        assertTrue(chime.maxOf { abs(it.toInt()) } < 32_000)
     }
 }

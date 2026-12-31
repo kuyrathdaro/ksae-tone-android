@@ -94,4 +94,41 @@ class TunerTest {
         tuner.reset()
         assertTrue(hear(108.0)!!.isInTune)
     }
+
+    @Test
+    fun marksStringOnceItStaysInTune() {
+        hear(GuitarString.A.frequency(), times = 8)
+        assertEquals(emptySet<GuitarString>(), tuner.tuned)
+        hear(GuitarString.A.frequency(), times = 10)
+        assertEquals(setOf(GuitarString.A), tuner.tuned)
+        hear(GuitarString.D.frequency(), times = 20)
+        assertEquals(setOf(GuitarString.A, GuitarString.D), tuner.tuned)
+    }
+
+    @Test
+    fun removesMarkWhenStringSlipsButNotForOtherNotes() {
+        hear(GuitarString.A.frequency(), times = 20)
+        hear(GuitarString.A.off(100.0), times = 20)
+        assertEquals(setOf(GuitarString.A), tuner.tuned)
+        hear(GuitarString.A.off(-20.0), times = 20)
+        assertEquals(emptySet<GuitarString>(), tuner.tuned)
+    }
+
+    @Test
+    fun newReferencePitchClearsMarks() {
+        hear(GuitarString.A.frequency(), times = 20)
+        tuner.a4 = 432
+        assertEquals(emptySet<GuitarString>(), tuner.tuned)
+    }
+
+    @Test
+    fun pegsTurnTheWayTheirSideNeeds() {
+        for (string in GuitarString.entries) {
+            val isLeft = string.number > 3
+            assertEquals(isLeft, GuitarType.Acoustic.turnsUp(string, tighten = true))
+            assertEquals(!isLeft, GuitarType.Acoustic.turnsUp(string, tighten = false))
+            assertTrue(GuitarType.Electric.turnsUp(string, tighten = true))
+            assertFalse(GuitarType.Electric.turnsUp(string, tighten = false))
+        }
+    }
 }

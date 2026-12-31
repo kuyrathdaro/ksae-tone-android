@@ -27,12 +27,18 @@ class Tuner {
     var a4: Int = STANDARD_A4
         set(value) {
             field = value
+            tuned = emptySet()
             reset()
         }
+
+    /** The strings that have been in tune for a moment and not heard out of tune since. */
+    var tuned: Set<GuitarString> = emptySet()
 
     private val recent = ArrayDeque<Double>()
     private var missed = 0
     private var reading: TunerReading? = null
+    private var previous: TunerReading? = null
+    private var steady = 0
 
     /** Adds the next detected pitch in Hz, or null when none was heard. */
     fun add(frequency: Double?): TunerReading? {
@@ -51,7 +57,7 @@ class Tuner {
         if (recent.size >= MIN_AGREEING) {
             val pitch = median()
             val string = lockedString ?: GuitarString.nearestTo(pitch, a4)
-            reading = TunerReading(string, pitch, string.frequency(a4))
+            reading = TunerReading(string, pitch, string.frequency(a4)).also(::updateTuned)
         }
         return reading
     }
@@ -60,6 +66,20 @@ class Tuner {
         recent.clear()
         missed = 0
         reading = null
+        previous = null
+        steady = 0
+    }
+
+    private fun updateTuned(reading: TunerReading) {
+        val isSame = reading.string == previous?.string && reading.isInTune == previous?.isInTune
+        steady = if (isSame) steady + 1 else 1
+        previous = reading
+        if (steady < MIN_STEADY) return
+        if (reading.isInTune) {
+            tuned += reading.string
+        } else if (abs(reading.cents) < OTHER_NOTE_CENTS) {
+            tuned -= reading.string
+        }
     }
 
     private fun median(): Double = recent.sorted()[recent.size / 2]
@@ -68,6 +88,12 @@ class Tuner {
         const val MEDIAN_OF = 5
         const val MIN_AGREEING = 3
         const val NEW_NOTE_CENTS = 60.0
+
+        // Half a second. A string starts a little sharp, and passes its note while being turned.
+        const val MIN_STEADY = 10
+
+        // Further off, the sound is more likely a fretted note or another string.
+        const val OTHER_NOTE_CENTS = 50.0
 
         // About a second.
         const val MAX_MISSED = 20

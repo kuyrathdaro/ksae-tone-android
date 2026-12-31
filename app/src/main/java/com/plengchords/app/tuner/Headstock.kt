@@ -2,6 +2,11 @@ package com.plengchords.app.tuner
 
 import androidx.annotation.DrawableRes
 import androidx.annotation.StringRes
+import androidx.compose.animation.core.LinearEasing
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.Image
@@ -16,6 +21,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
 import androidx.compose.ui.AbsoluteAlignment
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -24,8 +30,11 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.drawscope.DrawScope
+import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.scale
 import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.platform.LocalDensity
@@ -35,6 +44,7 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
@@ -66,6 +76,7 @@ enum class GuitarType(
 private const val WIDTH = 320f
 private const val HEIGHT = 420f
 private const val LETTER_SIZE = 42f
+private const val ARROWS = 3
 
 private fun GuitarType.placeOf(string: GuitarString): StringPlace {
     val index = string.ordinal
@@ -96,15 +107,28 @@ private fun GuitarType.placeOf(string: GuitarString): StringPlace {
     }
 }
 
+private val StringPlace.isPegOnLeft get() = letter.x < peg.x
+
+/**
+ * Whether the side of the peg that faces the player's audience moves up, away from the nut.
+ *
+ * Strings wind around the inner side of their posts, so tightening moves the left pegs up and the
+ * right pegs down.
+ */
+internal fun GuitarType.turnsUp(string: GuitarString, tighten: Boolean): Boolean =
+    placeOf(string).isPegOnLeft == tighten
+
 /**
  * A guitar headstock seen from the front. The string of [reading] lights up, and its peg turns
- * green when it is in tune. [locked] is marked with a ring.
+ * green when it is in tune. Until then, moving arrows show which way to turn the peg. [locked] is
+ * marked with a ring, and each string in [tuned] with a check mark.
  */
 @Composable
 fun Headstock(
     type: GuitarType,
     reading: TunerReading?,
     locked: GuitarString?,
+    tuned: Set<GuitarString>,
     onPegClick: (GuitarString) -> Unit,
     modifier: Modifier = Modifier,
 ) {
@@ -141,6 +165,14 @@ fun Headstock(
                     }
                 }
             }
+            if (reading != null && !reading.isInTune) {
+                TurnGuide(
+                    type.placeOf(reading.string).peg,
+                    isUp = type.turnsUp(reading.string, tighten = reading.cents < 0),
+                    Modifier.fillMaxSize(),
+                )
+            }
+            val inTune = stringResource(R.string.tuner_in_tune)
             for (string in GuitarString.entries) {
                 val place = type.placeOf(string)
                 val left = minOf(place.letter.x, place.peg.x) - LETTER_SIZE / 2
@@ -155,21 +187,26 @@ fun Headstock(
                             role = Role.Button,
                             onClick = { onPegClick(string) },
                         )
-                        .semantics { contentDescription = description },
-                    contentAlignment = if (place.letter.x < place.peg.x) {
+                        .semantics {
+                            contentDescription = description
+                            if (string in tuned) stateDescription = inTune
+                        },
+                    contentAlignment = if (place.isPegOnLeft) {
                         AbsoluteAlignment.CenterLeft
                     } else {
                         AbsoluteAlignment.CenterRight
                     },
                 ) {
+                    val letterSize = Modifier.size(unit * LETTER_SIZE).clearAndSetSemantics {}
                     Letter(
                         string.letter,
                         // Sized with the headstock, so that it fits its circle on any screen.
                         with(LocalDensity.current) { (unit * LETTER_SIZE * 0.42f).toSp() },
                         highlight(string),
                         isLocked = string == locked,
-                        Modifier.size(unit * LETTER_SIZE).clearAndSetSemantics {},
+                        letterSize,
                     )
+                    if (string in tuned) CheckMark(letterSize)
                 }
             }
         }
@@ -203,6 +240,61 @@ private fun Letter(
                 lineHeight = textSize,
                 fontWeight = FontWeight.Medium,
             )
+        }
+    }
+}
+
+/** A small badge at the top of the letter. */
+@Composable
+private fun CheckMark(modifier: Modifier) {
+    Canvas(modifier) {
+        val radius = size.width * 0.23f
+        val middle = Offset(size.width * 0.86f, size.height * 0.14f)
+        drawCircle(Color.White, radius * 1.18f, middle)
+        drawCircle(InTuneGreen, radius, middle)
+        val check = Path().apply {
+            moveTo(middle.x - radius * 0.48f, middle.y + radius * 0.02f)
+            lineTo(middle.x - radius * 0.12f, middle.y + radius * 0.4f)
+            lineTo(middle.x + radius * 0.5f, middle.y - radius * 0.36f)
+        }
+        drawPath(
+            check,
+            Color.White,
+            style = Stroke(radius * 0.26f, cap = StrokeCap.Round, join = StrokeJoin.Round),
+        )
+    }
+}
+
+/** Arrows that run over the peg at [peg] the way its front has to turn. */
+@Composable
+private fun TurnGuide(peg: Offset, isUp: Boolean, modifier: Modifier) {
+    val progress by rememberInfiniteTransition(label = "turn").animateFloat(
+        initialValue = 0f,
+        targetValue = 1f,
+        animationSpec = infiniteRepeatable(tween(durationMillis = 700, easing = LinearEasing)),
+        label = "turn",
+    )
+    Canvas(modifier) {
+        inImageUnits {
+            val direction = if (isUp) -1 else 1
+            for (index in 0 until ARROWS) {
+                // From -1 where an arrow appears to 1 where it is gone.
+                val along = (index + progress) / ARROWS * 2 - 1
+                val tip = peg + Offset(0f, direction * (along * 24f + 4f))
+                val alpha = 1 - along * along
+                val arrow = Path().apply {
+                    moveTo(tip.x - 11f, tip.y - direction * 9f)
+                    lineTo(tip.x, tip.y)
+                    lineTo(tip.x + 11f, tip.y - direction * 9f)
+                }
+                for ((color, width) in listOf(Color.Black to 7.5f, Color.White to 4.5f)) {
+                    drawPath(
+                        arrow,
+                        color.copy(alpha = alpha),
+                        style = Stroke(width, cap = StrokeCap.Round, join = StrokeJoin.Round),
+                    )
+                }
+            }
         }
     }
 }

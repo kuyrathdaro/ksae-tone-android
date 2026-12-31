@@ -64,6 +64,7 @@ import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.repeatOnLifecycle
 import com.plengchords.app.audio.MICROPHONE_SAMPLE_RATE
 import com.plengchords.app.audio.microphoneFrames
+import com.plengchords.app.audio.playChime
 import com.plengchords.app.audio.playReferenceTone
 import com.plengchords.app.tuner.GuitarString
 import com.plengchords.app.tuner.GuitarType
@@ -111,17 +112,18 @@ fun TunerScreen(canAskAgain: () -> Boolean, modifier: Modifier = Modifier) {
     val tuner = remember { Tuner() }
     var locked by rememberSaveable { mutableStateOf<GuitarString?>(null) }
     var type by rememberSaveable { mutableStateOf(GuitarType.Acoustic) }
+    var tuned by rememberSaveable { mutableStateOf(emptySet<GuitarString>()) }
     var reading by remember { mutableStateOf<TunerReading?>(null) }
 
     val settings = remember { context.getSharedPreferences("tuner", Context.MODE_PRIVATE) }
     var a4 by remember { mutableIntStateOf(settings.getInt(A4_SETTING, STANDARD_A4)) }
     val scope = rememberCoroutineScope()
-    var tone by remember { mutableStateOf<Job?>(null) }
+    var sound by remember { mutableStateOf<Job?>(null) }
     fun choose(string: GuitarString?) {
         locked = string
         tuner.lockedString = string
         reading = null
-        tone?.cancel()
+        sound?.cancel()
     }
 
     LaunchedEffect(lifecycle, attempt) {
@@ -136,10 +138,17 @@ fun TunerScreen(canAskAgain: () -> Boolean, modifier: Modifier = Modifier) {
                 failed = false
                 tuner.lockedString = locked
                 tuner.a4 = a4
+                tuner.tuned = tuned
                 try {
                     listen { pitch ->
-                        // The microphone also hears the reference tone, which is always in tune.
-                        if (tone?.isActive != true) reading = tuner.add(pitch)
+                        // The microphone also hears the app's own sounds.
+                        if (sound?.isActive != true) {
+                            reading = tuner.add(pitch)
+                            if ((tuner.tuned - tuned).isNotEmpty()) {
+                                sound = scope.launch { playChime() }
+                            }
+                            tuned = tuner.tuned
+                        }
                     }
                 } catch (e: IOException) {
                     Log.w("TunerScreen", "Could not listen", e)
@@ -183,11 +192,12 @@ fun TunerScreen(canAskAgain: () -> Boolean, modifier: Modifier = Modifier) {
         else -> TunerContent(
             reading = reading,
             locked = locked,
+            tuned = tuned,
             type = type,
             a4 = a4,
             onPegClick = { string ->
                 choose(string)
-                tone = scope.launch { playReferenceTone(string.frequency(a4)) }
+                sound = scope.launch { playReferenceTone(string.frequency(a4)) }
             },
             onAutoChange = { auto ->
                 choose(if (auto) null else reading?.string ?: GuitarString.LowE)
@@ -195,10 +205,18 @@ fun TunerScreen(canAskAgain: () -> Boolean, modifier: Modifier = Modifier) {
             onA4Change = {
                 a4 = it
                 tuner.a4 = it
+                tuned = emptySet()
                 reading = null
                 settings.edit { putInt(A4_SETTING, it) }
             },
-            onTypeChange = { type = it },
+            onTypeChange = {
+                // Another headstock means another guitar.
+                if (it != type) {
+                    tuned = emptySet()
+                    tuner.tuned = tuned
+                }
+                type = it
+            },
             // Tuning takes both hands, so the screen should not go dark.
             modifier = modifier.keepScreenOn(),
         )
@@ -249,6 +267,7 @@ private fun Notice(
 fun TunerContent(
     reading: TunerReading?,
     locked: GuitarString?,
+    tuned: Set<GuitarString>,
     type: GuitarType,
     a4: Int,
     onPegClick: (GuitarString) -> Unit,
@@ -272,7 +291,14 @@ fun TunerContent(
                     ModeAndPitch(locked == null, a4, onAutoChange, onA4Change)
                     TypeChoice(type, onTypeChange)
                 }
-                Headstock(type, reading, locked, onPegClick, Modifier.weight(1f).fillMaxHeight())
+                Headstock(
+                    type,
+                    reading,
+                    locked,
+                    tuned,
+                    onPegClick,
+                    Modifier.weight(1f).fillMaxHeight(),
+                )
             }
         } else {
             val isShort = height < SHORT_SCREEN
@@ -286,6 +312,7 @@ fun TunerContent(
                     type,
                     reading,
                     locked,
+                    tuned,
                     onPegClick,
                     (if (isShort) Modifier.height(280.dp) else Modifier.weight(1f)).fillMaxWidth(),
                 )
@@ -403,6 +430,7 @@ private fun TunerAcousticPreview() {
         TunerContent(
             reading = TunerReading(GuitarString.A, 108.9, 110.0),
             locked = GuitarString.A,
+            tuned = setOf(GuitarString.LowE),
             type = GuitarType.Acoustic,
             a4 = STANDARD_A4,
             onPegClick = {},
@@ -420,6 +448,7 @@ private fun TunerElectricPreview() {
         TunerContent(
             reading = TunerReading(GuitarString.G, 196.1, 196.0),
             locked = null,
+            tuned = setOf(GuitarString.G),
             type = GuitarType.Electric,
             a4 = STANDARD_A4,
             onPegClick = {},
