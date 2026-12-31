@@ -10,3 +10,6 @@
 #-keepclassmembers class fqcn.of.javascript.interface.for.webview {
 #   public *;
 #}
+
+# ONNX Runtime creates its Java classes from native code.
+-keep class ai.onnxruntime.** { *; }
