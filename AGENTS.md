@@ -1,11 +1,17 @@
 # Instructions for coding agents
 
-Android app for Pleng Chords, written in Kotlin with Jetpack Compose. It is still the Android
-Studio starter project: one `:app` module with one screen, `MainActivity`.
+Android app for Pleng Chords, written in Kotlin with Jetpack Compose. One `:app` module with one
+screen: choose a song, play it and follow its chords.
+
+- `audio/` decodes a song to mono samples at the rate the model needs.
+- `chords/` turns those samples into timed chords.
+- `SongViewModel` connects the two to playback, and `SongScreen` draws the result.
 
 The chord-detection model is trained in
 [pleng-chords-ai](https://github.com/kuyrathdaro/pleng-chords-ai). Its README describes the
-model's input and output.
+model's input and output. To use a release, put its `model.onnx` and `config.json` in
+`app/src/main/assets/chord_model/`. Without them the app shows made-up sample chords, and the
+screen says so. Keep that notice whenever chords do not come from the song.
 
 ## Set up and check
 

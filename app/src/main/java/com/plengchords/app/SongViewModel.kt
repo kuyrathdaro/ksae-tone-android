@@ -1,0 +1,133 @@
+package com.plengchords.app
+
+import android.app.Application
+import android.net.Uri
+import android.provider.OpenableColumns
+import android.util.Log
+import androidx.annotation.StringRes
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import androidx.lifecycle.AndroidViewModel
+import androidx.lifecycle.viewModelScope
+import androidx.media3.common.AudioAttributes
+import androidx.media3.common.C
+import androidx.media3.common.MediaItem
+import androidx.media3.common.PlaybackException
+import androidx.media3.common.Player
+import androidx.media3.exoplayer.ExoPlayer
+import com.plengchords.app.audio.SongDecoder
+import com.plengchords.app.audio.SongTooLongException
+import com.plengchords.app.chords.ChordSegment
+import com.plengchords.app.chords.createChordDetector
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+
+sealed interface SongState {
+    data object Empty : SongState
+    data class Analyzing(val title: String) : SongState
+    data class Failed(@param:StringRes val message: Int) : SongState
+    data class Ready(
+        val title: String,
+        val seconds: Double,
+        val chords: List<ChordSegment>,
+        val isSample: Boolean,
+    ) : SongState
+}
+
+class SongViewModel(application: Application) : AndroidViewModel(application) {
+    var state by mutableStateOf<SongState>(SongState.Empty)
+        private set
+    var isPlaying by mutableStateOf(false)
+        private set
+
+    private val decoder = SongDecoder(application)
+    private val detector by lazy { createChordDetector(application) }
+    private var analysis: Job? = null
+
+    private val player = ExoPlayer.Builder(application)
+        .setAudioAttributes(
+            AudioAttributes.Builder()
+                .setUsage(C.USAGE_MEDIA)
+                .setContentType(C.AUDIO_CONTENT_TYPE_MUSIC)
+                .build(),
+            /* handleAudioFocus = */ true,
+        )
+        .setHandleAudioBecomingNoisy(true)
+        .build()
+        .apply {
+            addListener(object : Player.Listener {
+                override fun onIsPlayingChanged(isPlaying: Boolean) {
+                    this@SongViewModel.isPlaying = isPlaying
+                }
+
+                override fun onPlayerError(error: PlaybackException) {
+                    Log.w(TAG, "Could not play the song", error)
+                    analysis?.cancel()
+                    state = SongState.Failed(R.string.error_cannot_read)
+                }
+            })
+        }
+
+    val positionSeconds: Double get() = player.currentPosition / 1000.0
+
+    fun open(uri: Uri) {
+        analysis?.cancel()
+        player.stop()
+        analysis = viewModelScope.launch {
+            state = SongState.Analyzing("")
+            state = try {
+                val title = withContext(Dispatchers.IO) { titleOf(uri) }
+                state = SongState.Analyzing(title)
+                val ready = withContext(Dispatchers.Default) {
+                    val audio = decoder.decode(uri, detector.sampleRate)
+                    SongState.Ready(
+                        title = title,
+                        seconds = audio.size.toDouble() / detector.sampleRate,
+                        chords = detector.detect(audio),
+                        isSample = detector.isSample,
+                    )
+                }
+                player.setMediaItem(MediaItem.fromUri(uri))
+                player.prepare()
+                ready
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: SongTooLongException) {
+                SongState.Failed(R.string.error_too_long)
+            } catch (e: Exception) {
+                Log.w(TAG, "Could not analyze the song", e)
+                SongState.Failed(R.string.error_cannot_read)
+            }
+        }
+    }
+
+    fun togglePlay() {
+        if (player.isPlaying) {
+            player.pause()
+        } else {
+            if (player.playbackState == Player.STATE_ENDED) player.seekTo(0)
+            player.play()
+        }
+    }
+
+    fun pause() = player.pause()
+
+    fun seekTo(seconds: Double) = player.seekTo((seconds * 1000).toLong())
+
+    override fun onCleared() = player.release()
+
+    private fun titleOf(uri: Uri): String {
+        val name = getApplication<Application>().contentResolver
+            .query(uri, arrayOf(OpenableColumns.DISPLAY_NAME), null, null, null)
+            ?.use { if (it.moveToFirst()) it.getString(0) else null }
+        return (name ?: uri.lastPathSegment.orEmpty()).substringBeforeLast('.')
+    }
+
+    private companion object {
+        const val TAG = "SongViewModel"
+    }
+}
