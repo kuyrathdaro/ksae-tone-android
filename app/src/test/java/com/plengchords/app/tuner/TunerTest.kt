@@ -10,7 +10,7 @@ import org.junit.Test
 class TunerTest {
     private val tuner = Tuner()
 
-    private fun GuitarString.off(cents: Double) = frequency * 2.0.pow(cents / 1200)
+    private fun GuitarString.off(cents: Double) = frequency() * 2.0.pow(cents / 1200)
 
     private fun hear(frequency: Double?, times: Int = 5): TunerReading? {
         var reading: TunerReading? = null
@@ -22,7 +22,7 @@ class TunerTest {
     fun stringsHaveStandardFrequencies() {
         val expected = listOf(82.41, 110.0, 146.83, 196.0, 246.94, 329.63)
         GuitarString.entries.zip(expected).forEach { (string, frequency) ->
-            assertEquals(frequency, string.frequency, 0.01)
+            assertEquals(frequency, string.frequency(), 0.01)
         }
     }
 
@@ -38,32 +38,35 @@ class TunerTest {
         }
     }
 
+    private fun reading(cents: Double) =
+        TunerReading(GuitarString.A, GuitarString.A.off(cents), GuitarString.A.frequency())
+
     @Test
     fun isInTuneWithinFiveCents() {
-        assertTrue(TunerReading(GuitarString.A, 4.9).isInTune)
-        assertTrue(TunerReading(GuitarString.A, -4.9).isInTune)
-        assertFalse(TunerReading(GuitarString.A, 5.1).isInTune)
-        assertFalse(TunerReading(GuitarString.A, -5.1).isInTune)
+        assertTrue(reading(4.9).isInTune)
+        assertTrue(reading(-4.9).isInTune)
+        assertFalse(reading(5.1).isInTune)
+        assertFalse(reading(-5.1).isInTune)
     }
 
     @Test
     fun lockComparesOnlyWithThatStringAndDropsTheOldReading() {
-        hear(GuitarString.A.frequency)
+        hear(GuitarString.A.frequency())
         tuner.lockedString = GuitarString.D
         assertNull(tuner.add(null))
-        val reading = hear(GuitarString.A.frequency)!!
+        val reading = hear(GuitarString.A.frequency())!!
         assertEquals(GuitarString.D, reading.string)
         assertEquals(-500.0, reading.cents, 0.001)
 
         tuner.lockedString = null
-        assertEquals(GuitarString.A, hear(GuitarString.A.frequency)!!.string)
+        assertEquals(GuitarString.A, hear(GuitarString.A.frequency())!!.string)
     }
 
     @Test
     fun strayPitchDoesNotMoveTheReading() {
-        val steady = hear(GuitarString.G.frequency)
-        assertEquals(steady, tuner.add(GuitarString.HighE.frequency))
-        assertEquals(steady, hear(GuitarString.G.frequency))
+        val steady = hear(GuitarString.G.frequency())
+        assertEquals(steady, tuner.add(GuitarString.HighE.frequency()))
+        assertEquals(steady, hear(GuitarString.G.frequency()))
     }
 
     @Test
@@ -76,8 +79,19 @@ class TunerTest {
 
     @Test
     fun keepsReadingBrieflyAfterTheStringFades() {
-        val steady = hear(GuitarString.D.frequency)
+        val steady = hear(GuitarString.D.frequency())
         assertEquals(steady, hear(null, times = 20))
         assertNull(tuner.add(null))
+    }
+
+    @Test
+    fun measuresFromTheChosenReferencePitch() {
+        tuner.a4 = 432
+        val reading = hear(GuitarString.A.frequency())!!
+        assertEquals(108.0, reading.target, 0.001)
+        assertEquals(110.0, reading.frequency, 0.001)
+        assertEquals(31.8, reading.cents, 0.1)
+        tuner.reset()
+        assertTrue(hear(108.0)!!.isInTune)
     }
 }

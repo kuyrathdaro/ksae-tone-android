@@ -45,7 +45,7 @@ class PitchDetectorTest {
     fun hearsEveryStringWithinOneCent() {
         for (string in GuitarString.entries) {
             for (cents in listOf(-250, -30, -5, 0, 5, 30, 250)) {
-                val frequency = string.frequency * 2.0.pow(cents / 1200.0)
+                val frequency = string.frequency() * 2.0.pow(cents / 1200.0)
                 assertPitch(frequency, pluck(frequency))
             }
         }
@@ -53,7 +53,7 @@ class PitchDetectorTest {
 
     @Test
     fun hearsLowStringWhoseOwnFrequencyIsAlmostMissing() {
-        val lowE = GuitarString.LowE.frequency
+        val lowE = GuitarString.LowE.frequency()
         assertPitch(lowE, pluck(lowE) { k -> if (k == 1) 0.02 else 1.0 / k })
         assertPitch(lowE, pluck(lowE) { k -> if (k == 2) 1.0 else 0.25 / k })
     }
@@ -61,8 +61,8 @@ class PitchDetectorTest {
     @Test
     fun hearsBrightAndNoisyStrings() {
         for (string in GuitarString.entries) {
-            assertPitch(string.frequency, pluck(string.frequency) { 1 / sqrt(it.toDouble()) })
-            assertPitch(string.frequency, pluck(string.frequency, noise = 0.3), tolerance = 3.0)
+            assertPitch(string.frequency(), pluck(string.frequency()) { 1 / sqrt(it.toDouble()) })
+            assertPitch(string.frequency(), pluck(string.frequency(), noise = 0.3), tolerance = 3.0)
         }
     }
 

@@ -23,8 +23,13 @@
     <string name="tuner_in_tune">In tune</string>
     <string name="tuner_too_low">Too low, tighten the string</string>
     <string name="tuner_too_high">Too high, loosen the string</string>
-    <string name="tuner_cents">%1$+d cents</string>
     <string name="tuner_string">String %1$d, %2$s</string>
-    <string name="tuner_hint">Tap a peg to tune only that string.</string>
-    <string name="tuner_locked">Listening only for string %1$d, %2$s. Tap its peg again to hear them all.</string>
+    <string name="tuner_auto">Auto</string>
+    <string name="tuner_auto_hint">Auto finds the string you play. Tap a peg to choose one.</string>
+    <string name="tuner_manual_hint">Manual: string %1$d, %2$s. Turn on Auto to find strings.</string>
+    <string name="tuner_heard">%1$.1f Hz · %2$+d cents</string>
+    <string name="tuner_target">Target %1$.1f Hz</string>
+    <string name="tuner_reference">A4 = %1$d Hz</string>
+    <string name="tuner_reference_lower">Lower the reference pitch</string>
+    <string name="tuner_reference_raise">Raise the reference pitch</string>
 </resources>

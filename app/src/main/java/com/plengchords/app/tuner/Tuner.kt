@@ -2,8 +2,11 @@ package com.plengchords.app.tuner
 
 import kotlin.math.abs
 
-/** How far a string is from its note. Negative [cents] are flat, positive ones sharp. */
-data class TunerReading(val string: GuitarString, val cents: Double) {
+/** The [frequency] that was heard and the [target] that [string] should have, both in Hz. */
+data class TunerReading(val string: GuitarString, val frequency: Double, val target: Double) {
+    /** How far the string is from its note. Negative is flat, positive is sharp. */
+    val cents: Double get() = centsBetween(target, frequency)
+
     val isInTune: Boolean get() = abs(cents) <= IN_TUNE_CENTS
 
     companion object {
@@ -15,6 +18,13 @@ data class TunerReading(val string: GuitarString, val cents: Double) {
 class Tuner {
     /** The only string to compare with, or null to use the one nearest to the sound. */
     var lockedString: GuitarString? = null
+        set(value) {
+            field = value
+            reset()
+        }
+
+    /** The pitch, in Hz, of the A above middle C that all strings are measured from. */
+    var a4: Int = STANDARD_A4
         set(value) {
             field = value
             reset()
@@ -40,8 +50,8 @@ class Tuner {
         // One stray pitch, such as the pick hitting the string, does not move the needle.
         if (recent.size >= MIN_AGREEING) {
             val pitch = median()
-            val string = lockedString ?: GuitarString.nearestTo(pitch)
-            reading = TunerReading(string, centsBetween(string.frequency, pitch))
+            val string = lockedString ?: GuitarString.nearestTo(pitch, a4)
+            reading = TunerReading(string, pitch, string.frequency(a4))
         }
         return reading
     }

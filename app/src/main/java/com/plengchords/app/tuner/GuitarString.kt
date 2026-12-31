@@ -4,8 +4,11 @@ import kotlin.math.abs
 import kotlin.math.log2
 import kotlin.math.pow
 
-/** The strings of a guitar in standard tuning, thickest first, with A4 at 440 Hz. */
-enum class GuitarString(val number: Int, val letter: String, midiNote: Int) {
+/** The A above middle C, in Hz, that other notes are usually measured from. */
+const val STANDARD_A4 = 440
+
+/** The strings of a guitar in standard tuning, thickest first. */
+enum class GuitarString(val number: Int, val letter: String, private val midiNote: Int) {
     LowE(6, "E", 40),
     A(5, "A", 45),
     D(4, "D", 50),
@@ -13,12 +16,12 @@ enum class GuitarString(val number: Int, val letter: String, midiNote: Int) {
     B(2, "B", 59),
     HighE(1, "E", 64);
 
-    /** In Hz. */
-    val frequency: Double = 440.0 * 2.0.pow((midiNote - 69) / 12.0)
+    /** In Hz, when the A above middle C is at [a4] Hz. */
+    fun frequency(a4: Int = STANDARD_A4): Double = a4 * 2.0.pow((midiNote - 69) / 12.0)
 
     companion object {
-        fun nearestTo(frequency: Double): GuitarString =
-            entries.minBy { abs(centsBetween(it.frequency, frequency)) }
+        fun nearestTo(frequency: Double, a4: Int = STANDARD_A4): GuitarString =
+            entries.minBy { abs(centsBetween(it.frequency(a4), frequency)) }
     }
 }
 
