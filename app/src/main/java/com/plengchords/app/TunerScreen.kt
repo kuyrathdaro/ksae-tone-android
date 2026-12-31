@@ -55,6 +55,7 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextDirection
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.core.content.ContextCompat
@@ -70,13 +71,13 @@ import com.plengchords.app.tuner.GuitarString
 import com.plengchords.app.tuner.GuitarType
 import com.plengchords.app.tuner.Headstock
 import com.plengchords.app.tuner.PitchDetector
+import com.plengchords.app.tuner.PitchDisplay
 import com.plengchords.app.tuner.STANDARD_A4
+import com.plengchords.app.tuner.TRAIL_LENGTH
 import com.plengchords.app.tuner.Tuner
 import com.plengchords.app.tuner.TunerReading
-import com.plengchords.app.tuner.TuningGauge
 import com.plengchords.app.ui.theme.PlengChordsTheme
 import java.io.IOException
-import kotlin.math.roundToInt
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.conflate
@@ -114,6 +115,7 @@ fun TunerScreen(canAskAgain: () -> Boolean, modifier: Modifier = Modifier) {
     var type by rememberSaveable { mutableStateOf(GuitarType.Acoustic) }
     var tuned by rememberSaveable { mutableStateOf(emptySet<GuitarString>()) }
     var reading by remember { mutableStateOf<TunerReading?>(null) }
+    var trail by remember { mutableStateOf(emptyList<Float?>()) }
 
     val settings = remember { context.getSharedPreferences("tuner", Context.MODE_PRIVATE) }
     var a4 by remember { mutableIntStateOf(settings.getInt(A4_SETTING, STANDARD_A4)) }
@@ -123,6 +125,7 @@ fun TunerScreen(canAskAgain: () -> Boolean, modifier: Modifier = Modifier) {
         locked = string
         tuner.lockedString = string
         reading = null
+        trail = emptyList()
         sound?.cancel()
     }
 
@@ -144,6 +147,11 @@ fun TunerScreen(canAskAgain: () -> Boolean, modifier: Modifier = Modifier) {
                         // The microphone also hears the app's own sounds.
                         if (sound?.isActive != true) {
                             reading = tuner.add(pitch)
+                            val newest = reading?.cents?.toFloat()
+                            // Once the old trail has run out there is nothing left to move.
+                            if (newest != null || trail.any { it != null }) {
+                                trail = (listOf(newest) + trail).take(TRAIL_LENGTH)
+                            }
                             if ((tuner.tuned - tuned).isNotEmpty()) {
                                 sound = scope.launch { playChime() }
                             }
@@ -155,6 +163,7 @@ fun TunerScreen(canAskAgain: () -> Boolean, modifier: Modifier = Modifier) {
                     failed = true
                 } finally {
                     reading = null
+                    trail = emptyList()
                 }
             } else if (access != MicrophoneAccess.Blocked) {
                 access = MicrophoneAccess.Needed
@@ -191,6 +200,7 @@ fun TunerScreen(canAskAgain: () -> Boolean, modifier: Modifier = Modifier) {
 
         else -> TunerContent(
             reading = reading,
+            trail = trail,
             locked = locked,
             tuned = tuned,
             type = type,
@@ -207,6 +217,7 @@ fun TunerScreen(canAskAgain: () -> Boolean, modifier: Modifier = Modifier) {
                 tuner.a4 = it
                 tuned = emptySet()
                 reading = null
+                trail = emptyList()
                 settings.edit { putInt(A4_SETTING, it) }
             },
             onTypeChange = {
@@ -266,6 +277,7 @@ private fun Notice(
 @Composable
 fun TunerContent(
     reading: TunerReading?,
+    trail: List<Float?>,
     locked: GuitarString?,
     tuned: Set<GuitarString>,
     type: GuitarType,
@@ -286,7 +298,7 @@ fun TunerContent(
                     verticalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterVertically),
                     horizontalAlignment = Alignment.CenterHorizontally,
                 ) {
-                    Reading(reading, target, Modifier.widthIn(max = 220.dp))
+                    Reading(reading, trail, target, Modifier.height(110.dp))
                     Hint(locked)
                     ModeAndPitch(locked == null, a4, onAutoChange, onA4Change)
                     TypeChoice(type, onTypeChange)
@@ -307,7 +319,7 @@ fun TunerContent(
                 verticalArrangement = Arrangement.spacedBy(8.dp),
                 horizontalAlignment = Alignment.CenterHorizontally,
             ) {
-                Reading(reading, target, Modifier.widthIn(max = minOf(280.dp, height * 0.4f)))
+                Reading(reading, trail, target, Modifier.height(if (isShort) 110.dp else 150.dp))
                 Headstock(
                     type,
                     reading,
@@ -325,9 +337,14 @@ fun TunerContent(
 }
 
 @Composable
-private fun Reading(reading: TunerReading?, target: Double?, gaugeModifier: Modifier) {
+private fun Reading(
+    reading: TunerReading?,
+    trail: List<Float?>,
+    target: Double?,
+    displayModifier: Modifier,
+) {
     Column(horizontalAlignment = Alignment.CenterHorizontally) {
-        TuningGauge(reading, gaugeModifier)
+        PitchDisplay(reading, trail, displayModifier.widthIn(max = 480.dp).fillMaxWidth())
         Text(
             stringResource(
                 when {
@@ -343,14 +360,14 @@ private fun Reading(reading: TunerReading?, target: Double?, gaugeModifier: Modi
         )
         // Kept while empty, so that the headstock does not jump.
         Text(
-            reading
-                ?.let { stringResource(R.string.tuner_heard, it.frequency, it.cents.roundToInt()) }
-                .orEmpty(),
-            style = MaterialTheme.typography.titleMedium,
-        )
-        Text(
-            target?.let { stringResource(R.string.tuner_target, it) }.orEmpty(),
-            style = MaterialTheme.typography.bodyMedium,
+            when {
+                reading != null ->
+                    stringResource(R.string.tuner_heard, reading.frequency, reading.target)
+
+                target != null -> stringResource(R.string.tuner_target, target)
+                else -> ""
+            },
+            style = MaterialTheme.typography.titleMedium.copy(textDirection = TextDirection.Ltr),
         )
     }
 }
@@ -429,6 +446,7 @@ private fun TunerAcousticPreview() {
     PlengChordsTheme {
         TunerContent(
             reading = TunerReading(GuitarString.A, 108.9, 110.0),
+            trail = List(TRAIL_LENGTH) { -18f - it / 3f },
             locked = GuitarString.A,
             tuned = setOf(GuitarString.LowE),
             type = GuitarType.Acoustic,
@@ -447,6 +465,7 @@ private fun TunerElectricPreview() {
     PlengChordsTheme {
         TunerContent(
             reading = TunerReading(GuitarString.G, 196.1, 196.0),
+            trail = emptyList(),
             locked = null,
             tuned = setOf(GuitarString.G),
             type = GuitarType.Electric,

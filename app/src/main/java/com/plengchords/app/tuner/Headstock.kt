@@ -51,6 +51,9 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.min
 import com.plengchords.app.R
 import com.plengchords.app.ui.theme.InTuneGreen
+import kotlin.math.PI
+import kotlin.math.cos
+import kotlin.math.sin
 
 /** Where the parts of one string are, in the units of the headstock image. */
 private class StringPlace(val nut: Float, val post: Offset, val peg: Offset, val letter: Offset)
@@ -76,7 +79,11 @@ enum class GuitarType(
 private const val WIDTH = 320f
 private const val HEIGHT = 420f
 private const val LETTER_SIZE = 42f
-private const val ARROWS = 3
+
+/** Half the width and height of the oval that shows how to turn a peg. */
+private val OVAL = Size(17f, 23f)
+private const val TAIL_ANGLE = 4f
+private const val TAIL_STEPS = 32
 
 private fun GuitarType.placeOf(string: GuitarString): StringPlace {
     val index = string.ordinal
@@ -120,7 +127,7 @@ internal fun GuitarType.turnsUp(string: GuitarString, tighten: Boolean): Boolean
 
 /**
  * A guitar headstock seen from the front. The string of [reading] lights up, and its peg turns
- * green when it is in tune. Until then, moving arrows show which way to turn the peg. [locked] is
+ * green when it is in tune. Until then, an arrow circles the peg the way to turn it. [locked] is
  * marked with a ring, and each string in [tuned] with a check mark.
  */
 @Composable
@@ -167,7 +174,7 @@ fun Headstock(
             }
             if (reading != null && !reading.isInTune) {
                 TurnGuide(
-                    type.placeOf(reading.string).peg,
+                    type.placeOf(reading.string),
                     isUp = type.turnsUp(reading.string, tighten = reading.cents < 0),
                     Modifier.fillMaxSize(),
                 )
@@ -265,34 +272,60 @@ private fun CheckMark(modifier: Modifier) {
     }
 }
 
-/** Arrows that run over the peg at [peg] the way its front has to turn. */
+/**
+ * An arrow that circles the peg of [place] the way it has to turn.
+ *
+ * The oval is a circle around the peg's shaft, seen a little from the peg's end. Its side next to
+ * the headstock is therefore the one in front, and is drawn stronger.
+ */
 @Composable
-private fun TurnGuide(peg: Offset, isUp: Boolean, modifier: Modifier) {
-    val progress by rememberInfiniteTransition(label = "turn").animateFloat(
+private fun TurnGuide(place: StringPlace, isUp: Boolean, modifier: Modifier) {
+    val turn by rememberInfiniteTransition(label = "turn").animateFloat(
         initialValue = 0f,
         targetValue = 1f,
-        animationSpec = infiniteRepeatable(tween(durationMillis = 700, easing = LinearEasing)),
+        animationSpec = infiniteRepeatable(tween(durationMillis = 1300, easing = LinearEasing)),
         label = "turn",
     )
+    val inward = if (place.isPegOnLeft) 1 else -1
+    val direction = if (isUp) 1 else -1
+
+    // At angle 0 the arrow is in front of the peg, at a quarter turn above it.
+    fun pointAt(angle: Float) =
+        place.peg + Offset(inward * OVAL.width * cos(angle), -OVAL.height * sin(angle))
+
     Canvas(modifier) {
         inImageUnits {
-            val direction = if (isUp) -1 else 1
-            for (index in 0 until ARROWS) {
-                // From -1 where an arrow appears to 1 where it is gone.
-                val along = (index + progress) / ARROWS * 2 - 1
-                val tip = peg + Offset(0f, direction * (along * 24f + 4f))
-                val alpha = 1 - along * along
-                val arrow = Path().apply {
-                    moveTo(tip.x - 11f, tip.y - direction * 9f)
-                    lineTo(tip.x, tip.y)
-                    lineTo(tip.x + 11f, tip.y - direction * 9f)
-                }
-                for ((color, width) in listOf(Color.Black to 7.5f, Color.White to 4.5f)) {
-                    drawPath(
-                        arrow,
-                        color.copy(alpha = alpha),
-                        style = Stroke(width, cap = StrokeCap.Round, join = StrokeJoin.Round),
+            val head = direction * turn * 2 * PI.toFloat()
+            val step = direction * TAIL_ANGLE / TAIL_STEPS
+            val ahead = pointAt(head + direction * 0.5f)
+            val along = (ahead - pointAt(head)).let { it / it.getDistance() }
+            val across = Offset(-along.y, along.x)
+            val arrow = Path().apply {
+                val middle = pointAt(head)
+                val tip = middle + along * 9f
+                val left = middle + across * 7f - along * 2f
+                val right = middle - across * 7f - along * 2f
+                moveTo(tip.x, tip.y)
+                lineTo(left.x, left.y)
+                lineTo(right.x, right.y)
+                close()
+            }
+            for ((color, outline) in listOf(Color.Black to 3f, Color.White to 0f)) {
+                for (index in 1..TAIL_STEPS) {
+                    val angle = head - step * index
+                    val front = 0.75f + 0.25f * cos(angle)
+                    val taper = 1 - index.toFloat() / (TAIL_STEPS + 1)
+                    drawLine(
+                        color,
+                        pointAt(angle),
+                        pointAt(angle + step),
+                        strokeWidth = 5f * front * taper + outline * minOf(1f, taper * 2),
+                        cap = StrokeCap.Round,
                     )
+                }
+                drawPath(arrow, color)
+                if (outline > 0) {
+                    drawPath(arrow, color, style = Stroke(outline, join = StrokeJoin.Round))
                 }
             }
         }

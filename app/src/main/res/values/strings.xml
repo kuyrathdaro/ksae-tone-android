@@ -27,7 +27,8 @@
     <string name="tuner_auto">Auto</string>
     <string name="tuner_auto_hint">Auto finds the string you play. Tap a peg to choose one.</string>
     <string name="tuner_manual_hint">Manual: string %1$d, %2$s. Turn on Auto to find strings.</string>
-    <string name="tuner_heard">%1$.1f Hz · %2$+d cents</string>
+    <string name="tuner_cents">%1$+d cents</string>
+    <string name="tuner_heard">%1$.1f Hz · target %2$.1f Hz</string>
     <string name="tuner_target">Target %1$.1f Hz</string>
     <string name="tuner_reference">A4 = %1$d Hz</string>
     <string name="tuner_reference_lower">Lower the reference pitch</string>
