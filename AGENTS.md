@@ -13,7 +13,7 @@ tabs: choose a song, play it and follow its chords, or tune a guitar.
   same shapes on the guitars. Change the logo there, not in the files it makes.
 
 The chord-detection model is trained in
-[pleng-chords-ai](https://github.com/kuyrathdaro/pleng-chords-ai). Its README describes the
+[ksae-tone-ai](https://github.com/kuyrathdaro/ksae-tone-ai). Its README describes the
 model's input and output. To use a release, put its `model.onnx` and `config.json` in
 `app/src/main/assets/chord_model/`. Without them the app shows made-up sample chords, and the
 screen says so. Keep that notice whenever chords do not come from the song.
