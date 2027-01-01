@@ -16,6 +16,8 @@ import bpy
 from PIL import Image
 from shapely.geometry import Point, Polygon
 
+from logo import logo
+
 WIDTH, HEIGHT = 320, 420
 PIXELS = 4  # per unit
 PEG_FRAMES = 12  # over half a turn, after which a peg looks the same again
@@ -193,7 +195,9 @@ def winding(tree, shader):
 
 
 def area(curves, inset=0.0):
-    """The shape of [curves] as a polygon, made smaller by [inset] on all sides."""
+    """The shape of [curves], or a polygon, made smaller by [inset] on all sides."""
+    if isinstance(curves, Polygon):
+        return curves.buffer(-inset)
     points = []
     for a, b, c, d in curves:
         for step in range(40):
@@ -433,26 +437,13 @@ def headstock(kind, path, scale, samples):
     ivory = material("ivory", (0.95, 0.90, 0.76), 0, 0.3, 0.5)
     box(124, 334, 196, 345, -6, 6.5, ivory, 1.0)
 
-    # Our emblem: a bud of three petals in mother-of-pearl.
-    def petals(x, y, size):
-        def petal(dx, lean, height, width):
-            tip = (x + dx + lean * size, y - height * size)
-            base = (x + dx * 0.3, y)
-            side = width * size
-            curves = [
-                (base, (base[0] + side, y - 0.25 * height * size),
-                 (tip[0] + side * 0.55, tip[1] + 0.45 * height * size), tip),
-                (tip, (tip[0] - side * 0.55, tip[1] + 0.45 * height * size),
-                 (base[0] - side, y - 0.25 * height * size), base),
-            ]
-            outline("petal", curves, 0.75, 1, 0.1, shell)
-
-        petal(0, 0, 2.3, 0.62)
-        petal(0.5 * size, 0.85, 1.35, 0.52)
-        petal(-0.5 * size, -0.85, 1.35, 0.52)
+    # The app's logo in mother-of-pearl.
+    def emblem(x, y, height):
+        for shape in logo(x, y, height):
+            outline("emblem", shape, 0.75, 1, 0.1, shell)
 
     if kind == "acoustic":
-        petals(160, 100, 11)
+        emblem(160, 91, 38)
         cover = [
             ((160, 268), (164, 280), (175, 286), (175, 304)),
             ((175, 304), (175, 314), (172, 322), (172, 331)),
@@ -466,7 +457,7 @@ def headstock(kind, path, scale, samples):
             cylinder((160, y, 1.8), (160, y, 2.6), 2.1, metal["steel"], 0.4)
             box(158.4, y - 0.3, 161.6, y + 0.3, 2.2, 2.75, metal["hole"])
     else:
-        petals(214, 68, 8.5)
+        emblem(214, 62, 24)
         # Holds the two thinnest strings down, as their posts are far from the nut.
         cylinder((181, 226, 1), (181, 226, 4.0), 5.2, metal["chrome"], 0.8)
         cylinder((181, 226, 4), (181, 226, 7.2), 2.6, metal["chrome"], 0.7)
