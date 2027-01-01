@@ -37,8 +37,8 @@ def logo(x, y, height):
             + curve((26, -13.5), (26, -3), (12.5, 0), (0, 0)))
     pick = Polygon(half + [(-px, py) for px, py in reversed(half)]).buffer(0)
     pick = affinity.translate(affinity.rotate(pick, 196, origin=(0, -25)), 36, 90)
-    stem = LineString([(59, 10), (59, 66)]).buffer(4.5, quad_segs=32)
-    flag = LineString(curve((59, 13), (62, 32), (88, 32), (82, 56))).buffer(5, quad_segs=32)
+    stem = LineString([(59, 10), (59, 66)]).buffer(4.8, quad_segs=32)
+    flag = LineString(curve((59, 10), (61, 32), (88, 32), (82, 56))).buffer(4.8, quad_segs=32)
     note = unary_union([stem, flag]).difference(pick.buffer(3))
 
     left, top, right, bottom = unary_union([note, pick]).bounds
