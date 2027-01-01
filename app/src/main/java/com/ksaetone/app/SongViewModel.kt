@@ -51,10 +51,11 @@ class SongViewModel(application: Application) : AndroidViewModel(application) {
         private set
     var isPlaying by mutableStateOf(false)
         private set
-    var speed by mutableFloatStateOf(1f)
-        private set
-    var capo by mutableIntStateOf(0)
-        private set
+    private var speedState by mutableFloatStateOf(1f)
+    private var capoState by mutableIntStateOf(0)
+
+    val speed: Float get() = speedState
+    val capo: Int get() = capoState
 
     private val decoder = SongDecoder(application)
     private val detectorLazy = lazy { createChordDetector(application) }
@@ -113,8 +114,8 @@ class SongViewModel(application: Application) : AndroidViewModel(application) {
                         )
                     }
                     player.setMediaItem(MediaItem.fromUri(uri))
-                    speed = 1f
-                    capo = 0
+                    speedState = 1f
+                    capoState = 0
                     player.setPlaybackSpeed(1f)
                     player.prepare()
                     ready
@@ -147,12 +148,12 @@ class SongViewModel(application: Application) : AndroidViewModel(application) {
 
     fun setSpeed(newSpeed: Float) {
         val clamped = newSpeed.coerceIn(0.5f, 1.5f)
-        speed = clamped
+        speedState = clamped
         if (playerLazy.isInitialized()) player.setPlaybackSpeed(clamped)
     }
 
     fun setCapo(newCapo: Int) {
-        capo = newCapo.coerceIn(0, MAX_CAPO)
+        capoState = newCapo.coerceIn(0, MAX_CAPO)
     }
 
     override fun onCleared() {
