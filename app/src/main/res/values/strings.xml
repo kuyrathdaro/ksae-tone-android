@@ -1,5 +1,5 @@
 <resources>
-    <string name="app_name">Pleng Chords</string>
+    <string name="app_name">Ksae Tone</string>
     <string name="intro">Choose a song on your phone to play it and follow its chords.</string>
     <string name="choose_song">Choose a song</string>
     <string name="analyzing">Finding the chords of %1$s…</string>
