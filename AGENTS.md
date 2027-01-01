@@ -17,8 +17,8 @@ chord library, which also checks how you play a chord.
 - `MicrophoneAccess.kt` asks for the microphone, for the tuner and the chord check. The sound is
   never stored or sent anywhere.
 - `GuitarSettings` keeps what the user has set. The settings page opens from the gear on every tab.
-- `art/logo.py` draws the app's logo. It makes the launcher icon, and `art/headstocks.py` puts the
-  same shapes on the guitars. Change the logo there, not in the files it makes.
+- `art/logo.py` draws the app's logo and makes the launcher icon. Change the logo there, not in the
+  files it makes. The guitars do not have the logo on them.
 
 The chord-detection model is trained in
 [ksae-tone-ai](https://github.com/kuyrathdaro/ksae-tone-ai). Its README describes the

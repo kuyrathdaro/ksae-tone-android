@@ -2,8 +2,6 @@
 
     pip install shapely pillow
     python art/logo.py    # from the top folder, writes the icon to app/src/main/res
-
-headstocks.py takes the same shapes for the emblem on the guitars, so run it again after a change.
 """
 
 import os
