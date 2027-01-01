@@ -21,7 +21,7 @@ data class ModelConfig(val labels: List<String>, val sampleRate: Int, val hopLen
     }
 }
 
-/** Runs a `model.onnx` from a pleng-chords-ai release. */
+/** Runs a `model.onnx` from a ksae-tone-ai release. */
 class OnnxChordDetector(model: ByteArray, private val config: ModelConfig) : ChordDetector {
     private val environment = OrtEnvironment.getEnvironment()
     private val session = environment.createSession(model)
