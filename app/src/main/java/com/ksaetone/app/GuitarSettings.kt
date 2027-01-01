@@ -42,7 +42,7 @@ class GuitarSettings(private val saved: SharedPreferences) {
             saved.edit { putInt(A4, value) }
         }
 
-    /** Which chords the chords tab offers. */
+    /** Which chords the tools offer. */
     var chordLevel: ChordLevel
         get() = chordLevelState
         set(value) {

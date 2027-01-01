@@ -10,7 +10,7 @@
     <string name="error_cannot_read">This song could not be opened. Try another file.</string>
     <string name="error_too_long">This song is longer than %1$d minutes. Try a shorter one.</string>
     <string name="tab_song">Songs</string>
-    <string name="tab_chords">Chords</string>
+    <string name="tab_tools">Tools</string>
     <string name="tab_tuner">Tuner</string>
     <string name="chords_two_names">%1$s or %2$s</string>
     <string name="chords_notes">Notes: %1$s</string>
@@ -29,8 +29,15 @@
     <string name="chords_fret_2">%1$dnd fret</string>
     <string name="chords_fret_3">%1$drd fret</string>
     <string name="chords_fret_n">%1$dth fret</string>
-    <string name="chords_place_strings">%1$s · %2$d strings</string>
-    <string name="chords_hear">Hear it</string>
+    <string name="chords_place">%1$s · shape %2$d of %3$d</string>
+    <string name="chords_library">Chord Library</string>
+    <string name="chords_library_help">See where your fingers go</string>
+    <string name="chords_check_help">Play a chord and find out if it is right</string>
+    <string name="chords_filter">Search and levels</string>
+    <string name="chords_close_filter">Close search and levels</string>
+    <string name="chords_level_count">%1$s: %2$d of %3$d chords</string>
+    <string name="chords_start">Start listening</string>
+    <string name="chords_hear">Hear the chord</string>
     <string name="chords_check">Check me</string>
     <string name="chords_stop">Stop</string>
     <string name="chords_strum">Strum the chord once</string>
@@ -41,7 +48,7 @@
     <string name="chords_note_heard">%1$s ✓</string>
     <string name="chords_note_missing">%1$s missing</string>
     <string name="chords_note_extra">+ %1$s</string>
-    <string name="chords_missing_hint">I did not hear %1$s clearly. Look at string %2$s, then strum again.</string>
+    <string name="chords_missing_hint">%1$s is not clear. Check string %2$s and strum again.</string>
     <string name="chords_extra_hint">I also heard %1$s, which is not in this chord. Check your fingers, and leave out the strings with a cross.</string>
     <string name="chords_need_microphone">To check your chord, the app listens to your guitar through the microphone. The sound stays on your phone.</string>
     <string name="chords_string_muted">String %1$d is not played</string>

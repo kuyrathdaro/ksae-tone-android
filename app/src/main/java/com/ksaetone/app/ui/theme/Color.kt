@@ -19,7 +19,7 @@ val OffTuneRed = Color(0xFFFF6B5E)
 /** The string that is being tuned. */
 val Pearl = Color(0xFFF7F5F0)
 
-// The tuner and the chords are dark in both themes, so that the two colors above stand out.
+// The tuner and the tools are dark in both themes, so that the two colors above stand out.
 val Ink = Color(0xFF16191C)
 val InkRaised = Color(0xFF1F2327)
 val InkControl = Color(0xFF2E3338)

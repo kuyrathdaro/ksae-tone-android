@@ -130,7 +130,7 @@ class MainActivity : ComponentActivity() {
                 modifier = modifier,
             )
 
-            Tab.Chords -> ChordsScreen(
+            Tab.Tools -> ToolsScreen(
                 settings = settings,
                 canAskAgain = canAskAgain,
                 // The song would drown out the chord, or be heard instead of the guitar.
@@ -166,8 +166,8 @@ class MainActivity : ComponentActivity() {
 
 private enum class Tab(@param:StringRes val label: Int, @param:DrawableRes val icon: Int) {
     Song(R.string.tab_song, R.drawable.ic_song),
-    Chords(R.string.tab_chords, R.drawable.ic_chords),
     Tuner(R.string.tab_tuner, R.drawable.ic_tuner),
+    Tools(R.string.tab_tools, R.drawable.ic_tools),
 }
 
 @Composable

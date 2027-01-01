@@ -75,7 +75,7 @@ private val TunerColorScheme = darkColorScheme(
     outlineVariant = InkLine,
 )
 
-/** The dark colors of the tuner and the chords while [isDark], and those around it otherwise. */
+/** The dark colors of the tuner and the tools while [isDark], and those around it otherwise. */
 @Composable
 fun TunerTheme(isDark: Boolean = true, content: @Composable () -> Unit) {
     val colorScheme = if (isDark) TunerColorScheme else MaterialTheme.colorScheme

@@ -66,17 +66,6 @@ class ChordShapesTest {
     }
 
     @Test
-    fun labelsOfShapesDiffer() {
-        for (chord in ALL_CHORDS) {
-            val labels = chord.shapes().map { shape ->
-                val strings = shape.frets.count { it != MUTED }
-                if (shape.hasOpenStrings) 0 to 0 else shape.position to strings
-            }
-            assertEquals(chord.name, labels.size, labels.toSet().size)
-        }
-    }
-
-    @Test
     fun namesChords() {
         val chord = GuitarChord(10, ChordKind.MinorSeventh)
         assertEquals("A#m7", chord.name)
