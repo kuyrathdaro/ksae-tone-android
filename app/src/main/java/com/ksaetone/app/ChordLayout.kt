@@ -175,7 +175,7 @@ private fun ordinalFret(fret: Int): Int = when (fret) {
     else -> R.string.chords_fret_n
 }
 
-private fun stringResults(shape: ChordShape, check: ChordCheck?): List<StringResult?> =
+internal fun stringResults(shape: ChordShape, check: ChordCheck?): List<StringResult?> =
     shape.notes().map { note ->
         when {
             check == null || note == null -> null
@@ -186,7 +186,7 @@ private fun stringResults(shape: ChordShape, check: ChordCheck?): List<StringRes
 
 /** Reads the diagram out for people who cannot see it. */
 @Composable
-private fun shapeDescription(shape: ChordShape): String {
+internal fun shapeDescription(shape: ChordShape): String {
     val strings = shape.frets.mapIndexed { index, fret ->
         val number = ChordShape.STRING_COUNT - index
         when (fret) {

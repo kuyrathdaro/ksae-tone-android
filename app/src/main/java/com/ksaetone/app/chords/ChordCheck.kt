@@ -87,6 +87,14 @@ class StrumListener(sampleRate: Int, a4: Int = STANDARD_A4) {
         return DoubleArray(12) { note -> heard.sumOf { it[note] } / heard.size }
     }
 
+    /** Clears buffered frames and any in-progress strum, e.g. while app audio is playing. */
+    fun reset() {
+        levels.clear()
+        heard.clear()
+        loudest = 0.0
+        age = null
+    }
+
     private fun loudness(frame: FloatArray, from: Int): Double {
         var sum = 0.0
         var squares = 0.0
