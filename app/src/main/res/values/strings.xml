@@ -33,6 +33,9 @@
     <string name="tuner_auto_hint">or tap a peg to choose a string</string>
     <string name="tuner_heard">%1$.1f Hz</string>
     <string name="tuner_target">Target %1$.1f Hz</string>
+    <string name="tuner_settings">Tuner settings</string>
+    <string name="tuner_reference_title">Reference pitch</string>
+    <string name="tuner_reference_help">Most music uses 440 Hz. Change it only to match a piano, a band or a recording.</string>
     <string name="tuner_reference">A4 = %1$d Hz</string>
     <string name="tuner_reference_lower">Lower the reference pitch</string>
     <string name="tuner_reference_raise">Raise the reference pitch</string>

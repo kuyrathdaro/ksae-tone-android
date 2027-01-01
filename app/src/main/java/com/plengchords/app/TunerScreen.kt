@@ -12,6 +12,7 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.annotation.RequiresPermission
 import androidx.annotation.StringRes
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -24,7 +25,6 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
@@ -44,8 +44,6 @@ import androidx.compose.ui.keepScreenOn
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.semantics.clearAndSetSemantics
-import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextDirection
 import androidx.compose.ui.tooling.preview.Preview
@@ -68,6 +66,7 @@ import com.plengchords.app.tuner.Headstock
 import com.plengchords.app.tuner.PitchDetector
 import com.plengchords.app.tuner.PitchDisplay
 import com.plengchords.app.tuner.STANDARD_A4
+import com.plengchords.app.tuner.SettingsButton
 import com.plengchords.app.tuner.TRAIL_LENGTH
 import com.plengchords.app.tuner.Tuner
 import com.plengchords.app.tuner.TunerReading
@@ -241,9 +240,6 @@ private fun trailPoint(reading: TunerReading, pitch: Double?): Float {
 
 private const val A4_SETTING = "a4"
 
-/** Covers the tunings in common use, such as 432 and 442 Hz. */
-private val A4_RANGE = 430..450
-
 /** Shorter screens scroll, so that the pegs stay large enough to tap. */
 private val SHORT_SCREEN = 540.dp
 
@@ -308,12 +304,13 @@ fun TunerContent(
     }
     val header = @Composable {
         Row(
-            Modifier.fillMaxWidth().padding(start = 8.dp, top = 8.dp, end = 16.dp, bottom = 4.dp),
-            horizontalArrangement = Arrangement.SpaceBetween,
+            Modifier.fillMaxWidth().padding(start = 8.dp, top = 8.dp, end = 4.dp, bottom = 4.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            GuitarChooser(type, onTypeChange, Modifier.weight(1f, fill = false))
+            // The box keeps the area that reacts to a tap as wide as the text.
+            Box(Modifier.weight(1f)) { GuitarChooser(type, onTypeChange) }
             AutoSwitch(locked == null, onAutoChange)
+            SettingsButton(a4, onA4Change)
         }
     }
     val heard = reading?.frequency
@@ -327,14 +324,7 @@ fun TunerContent(
                 ) {
                     header()
                     display(150.dp, Modifier.fillMaxWidth().height(150.dp))
-                    Row(
-                        Modifier.fillMaxWidth().padding(16.dp),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        Frequency(heard, target)
-                        ReferencePitch(a4, onA4Change)
-                    }
+                    Frequency(heard, target, Modifier.padding(16.dp))
                 }
                 headstock(Modifier.weight(1f).fillMaxHeight().padding(top = 8.dp))
             }
@@ -351,7 +341,6 @@ fun TunerContent(
                     headstock(Modifier.fillMaxSize().padding(top = top))
                     display(top + unit * HEADSTOCK_TOP, Modifier.fillMaxSize())
                     Frequency(heard, target, Modifier.align(Alignment.BottomStart).padding(16.dp))
-                    ReferencePitch(a4, onA4Change, Modifier.align(Alignment.BottomEnd))
                 }
             }
         }
@@ -383,38 +372,6 @@ private fun AutoSwitch(isAuto: Boolean, onAutoChange: (Boolean) -> Unit) {
     ) {
         Text(stringResource(R.string.tuner_auto))
         Switch(checked = isAuto, onCheckedChange = null)
-    }
-}
-
-@Composable
-private fun ReferencePitch(a4: Int, onA4Change: (Int) -> Unit, modifier: Modifier = Modifier) {
-    Column(modifier, horizontalAlignment = Alignment.CenterHorizontally) {
-        Text(
-            stringResource(R.string.tuner_reference, a4),
-            style = MaterialTheme.typography.bodySmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-        )
-        Row {
-            PitchStep("\u2212", R.string.tuner_reference_lower, a4 - 1, onA4Change)
-            PitchStep("+", R.string.tuner_reference_raise, a4 + 1, onA4Change)
-        }
-    }
-}
-
-@Composable
-private fun PitchStep(
-    sign: String,
-    @StringRes label: Int,
-    newA4: Int,
-    onA4Change: (Int) -> Unit,
-) {
-    val description = stringResource(label)
-    IconButton(onClick = { onA4Change(newA4) }, enabled = newA4 in A4_RANGE) {
-        Text(
-            sign,
-            style = MaterialTheme.typography.titleLarge,
-            modifier = Modifier.clearAndSetSemantics { contentDescription = description },
-        )
     }
 }
 
