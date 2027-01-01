@@ -9,6 +9,7 @@ import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.absoluteOffset
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.wrapContentSize
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.MaterialTheme
@@ -18,6 +19,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.AbsoluteAlignment
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.FilterQuality
@@ -74,6 +76,8 @@ private const val HEIGHT = 420f
 
 /** Where both headstocks start at the middle, in units of the image. */
 const val HEADSTOCK_TOP = 38f
+
+private const val THUMBNAIL_TOP = 4f
 
 /** One picture in the row of pegs, in units of the headstock image, and its button's middle. */
 private val PEG_SIZE = IntSize(64, 52)
@@ -159,20 +163,13 @@ fun Headstock(
             Modifier.size(unit * WIDTH, unit * HEIGHT),
             contentAlignment = AbsoluteAlignment.TopLeft,
         ) {
-            val pegs = ImageBitmap.imageResource(R.drawable.pegs)
-            Canvas(Modifier.fillMaxSize()) {
-                inImageUnits {
-                    for (string in GuitarString.entries) {
-                        val picture = when {
-                            string == outOfTune?.string -> whitePeg(isUp, turn?.invoke() ?: 0.5f)
-                            highlight(string) != null -> GREEN_PEG
-                            else -> METAL_PEG
-                        }
-                        drawPeg(pegs, picture, type.placeOf(string))
-                    }
+            HeadstockPicture(type) { string ->
+                when {
+                    string == outOfTune?.string -> whitePeg(isUp, turn?.invoke() ?: 0.5f)
+                    highlight(string) != null -> GREEN_PEG
+                    else -> METAL_PEG
                 }
             }
-            Image(painterResource(type.image), contentDescription = null, Modifier.fillMaxSize())
             Canvas(Modifier.fillMaxSize()) {
                 inImageUnits {
                     reading?.string?.let { string ->
@@ -224,6 +221,36 @@ fun Headstock(
             }
         }
     }
+}
+
+/** The upper part of a headstock with its pegs, as wide as [modifier] makes it. */
+@Composable
+internal fun HeadstockThumbnail(type: GuitarType, modifier: Modifier) {
+    BoxWithConstraints(modifier.clipToBounds(), contentAlignment = AbsoluteAlignment.TopLeft) {
+        val unit = maxWidth / WIDTH
+        Box(
+            Modifier
+                .wrapContentSize(AbsoluteAlignment.TopLeft, unbounded = true)
+                .absoluteOffset(y = unit * -THUMBNAIL_TOP)
+                .size(unit * WIDTH, unit * HEIGHT),
+        ) {
+            HeadstockPicture(type) { METAL_PEG }
+        }
+    }
+}
+
+/** The headstock and, below it, the picture from the row of pegs that [pegOf] gives each string. */
+@Composable
+private fun HeadstockPicture(type: GuitarType, pegOf: (GuitarString) -> Int) {
+    val pegs = ImageBitmap.imageResource(R.drawable.pegs)
+    Canvas(Modifier.fillMaxSize()) {
+        inImageUnits {
+            for (string in GuitarString.entries) {
+                drawPeg(pegs, pegOf(string), type.placeOf(string))
+            }
+        }
+    }
+    Image(painterResource(type.image), contentDescription = null, Modifier.fillMaxSize())
 }
 
 @Composable

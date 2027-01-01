@@ -26,9 +26,6 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.SegmentedButton
-import androidx.compose.material3.SegmentedButtonDefaults
-import androidx.compose.material3.SingleChoiceSegmentedButtonRow
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
@@ -63,6 +60,7 @@ import com.plengchords.app.audio.MICROPHONE_SAMPLE_RATE
 import com.plengchords.app.audio.microphoneFrames
 import com.plengchords.app.audio.playChime
 import com.plengchords.app.audio.playReferenceTone
+import com.plengchords.app.tuner.GuitarChooser
 import com.plengchords.app.tuner.GuitarString
 import com.plengchords.app.tuner.GuitarType
 import com.plengchords.app.tuner.HEADSTOCK_TOP
@@ -310,11 +308,11 @@ fun TunerContent(
     }
     val header = @Composable {
         Row(
-            Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp),
-            horizontalArrangement = Arrangement.spacedBy(16.dp),
+            Modifier.fillMaxWidth().padding(start = 8.dp, top = 8.dp, end = 16.dp, bottom = 4.dp),
+            horizontalArrangement = Arrangement.SpaceBetween,
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            TypeChoice(type, onTypeChange, Modifier.weight(1f))
+            GuitarChooser(type, onTypeChange, Modifier.weight(1f, fill = false))
             AutoSwitch(locked == null, onAutoChange)
         }
     }
@@ -417,25 +415,6 @@ private fun PitchStep(
             style = MaterialTheme.typography.titleLarge,
             modifier = Modifier.clearAndSetSemantics { contentDescription = description },
         )
-    }
-}
-
-@Composable
-private fun TypeChoice(
-    type: GuitarType,
-    onTypeChange: (GuitarType) -> Unit,
-    modifier: Modifier = Modifier,
-) {
-    SingleChoiceSegmentedButtonRow(modifier) {
-        GuitarType.entries.forEachIndexed { index, choice ->
-            SegmentedButton(
-                selected = choice == type,
-                onClick = { onTypeChange(choice) },
-                shape = SegmentedButtonDefaults.itemShape(index, GuitarType.entries.size),
-            ) {
-                Text(stringResource(choice.label), maxLines = 1, softWrap = false)
-            }
-        }
     }
 }
 

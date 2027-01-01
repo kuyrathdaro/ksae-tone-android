@@ -17,8 +17,11 @@
     <string name="tuner_open_settings">Open settings</string>
     <string name="tuner_microphone_failed">The microphone could not be used. Another app may be using it.</string>
     <string name="tuner_try_again">Try again</string>
-    <string name="tuner_acoustic">Acoustic</string>
-    <string name="tuner_electric">Electric</string>
+    <string name="tuner_acoustic">Acoustic guitar</string>
+    <string name="tuner_electric">Electric guitar</string>
+    <string name="tuner_standard">Standard</string>
+    <string name="tuner_standard_notes">Standard · E\u00A0A\u00A0D\u00A0G\u00A0B\u00A0E</string>
+    <string name="tuner_choose_guitar">Choose your guitar</string>
     <string name="tuner_play_a_string">Play a string</string>
     <string name="tuner_in_tune">In tune</string>
     <string name="tuner_tune_up">Tune up</string>
