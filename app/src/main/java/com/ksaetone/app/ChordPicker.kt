@@ -55,7 +55,6 @@ import com.ksaetone.app.chords.GuitarChord
 import com.ksaetone.app.chords.Spelling
 import com.ksaetone.app.chords.couldBeChord
 import com.ksaetone.app.chords.findChord
-import com.ksaetone.app.ui.theme.InTuneGreen
 import com.ksaetone.app.ui.theme.OffTuneRed
 
 /**
@@ -121,7 +120,7 @@ private fun ChordWheels(
                     reached = level.nearest(GuitarChord(roots[names.indexOf(it)], wantedKind))
                     onChordChange(reached)
                 },
-                itemWidth = 72.dp,
+                itemWidth = 88.dp,
             )
         }
         HorizontalDivider()
@@ -133,7 +132,7 @@ private fun ChordWheels(
                 wantedKind = kind
                 onChordChange(chord.copy(kind = kind))
             },
-            itemWidth = 96.dp,
+            itemWidth = 124.dp,
         )
         HorizontalDivider()
     }
@@ -175,7 +174,11 @@ private fun SpellingButton(spelling: Spelling, onChange: (Spelling) -> Unit) {
 private fun FilterButton(isOpen: Boolean, level: ChordLevel, onClick: () -> Unit) {
     IconButton(onClick) {
         BadgedBox(
-            badge = { if (level != ChordLevel.Advanced) Badge(containerColor = InTuneGreen) }
+            badge = {
+                if (level != ChordLevel.Advanced) {
+                    Badge(containerColor = MaterialTheme.colorScheme.primary)
+                }
+            }
         ) {
             Icon(
                 painterResource(if (isOpen) R.drawable.ic_clear else R.drawable.ic_filter),

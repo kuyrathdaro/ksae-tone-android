@@ -1,8 +1,10 @@
 package com.ksaetone.app
 
 import android.Manifest
+import android.graphics.Color
 import android.os.Bundle
 import androidx.activity.ComponentActivity
+import androidx.activity.SystemBarStyle
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.compose.setContent
@@ -11,7 +13,6 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.activity.viewModels
 import androidx.annotation.DrawableRes
 import androidx.annotation.StringRes
-import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.Icon
@@ -20,7 +21,6 @@ import androidx.compose.material3.NavigationBarItem
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -29,18 +29,18 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
-import androidx.core.view.WindowCompat
 import com.ksaetone.app.tuner.SettingsPage
 import com.ksaetone.app.tuner.TuningPage
 import com.ksaetone.app.ui.theme.KsaeToneTheme
-import com.ksaetone.app.ui.theme.TunerTheme
 
 class MainActivity : ComponentActivity() {
     private val viewModel: SongViewModel by viewModels()
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        enableEdgeToEdge()
+        // White icons in the system bars, as the app is always dark.
+        val bars = SystemBarStyle.dark(Color.TRANSPARENT)
+        enableEdgeToEdge(bars, bars)
         setContent {
             KsaeToneTheme {
                 val picker = rememberLauncherForActivityResult(
@@ -52,53 +52,49 @@ class MainActivity : ComponentActivity() {
                 var isInSettings by rememberSaveable { mutableStateOf(false) }
                 var isChoosingTuning by rememberSaveable { mutableStateOf(false) }
                 BackHandler(enabled = tab != Tab.Song) { tab = Tab.Song }
-                val isDark = tab != Tab.Song
-                SystemBarIcons(isLight = isDark || isSystemInDarkTheme())
-                TunerTheme(isDark) {
-                    Scaffold(
-                        modifier = Modifier.fillMaxSize(),
-                        bottomBar = {
-                            TabBar(tab) {
-                                // The tuner would hear the song instead of the guitar.
-                                if (it == Tab.Tuner) viewModel.pause()
-                                tab = it
-                                isInSettings = false
-                                isChoosingTuning = false
-                            }
-                        },
-                    ) { innerPadding ->
-                        val modifier = Modifier.padding(innerPadding)
-                        if (isChoosingTuning) {
-                            BackHandler { isChoosingTuning = false }
-                            TuningPage(
-                                type = settings.type,
-                                onTypeChange = { settings.type = it },
-                                onDone = { isChoosingTuning = false },
-                                modifier = modifier,
-                            )
-                        } else if (isInSettings) {
-                            BackHandler { isInSettings = false }
-                            SettingsPage(
-                                a4 = settings.a4,
-                                hasChime = settings.hasChime,
+                Scaffold(
+                    modifier = Modifier.fillMaxSize(),
+                    bottomBar = {
+                        TabBar(tab) {
+                            // The tuner would hear the song instead of the guitar.
+                            if (it == Tab.Tuner) viewModel.pause()
+                            tab = it
+                            isInSettings = false
+                            isChoosingTuning = false
+                        }
+                    },
+                ) { innerPadding ->
+                    val modifier = Modifier.padding(innerPadding)
+                    if (isChoosingTuning) {
+                        BackHandler { isChoosingTuning = false }
+                        TuningPage(
+                            type = settings.type,
+                            onTypeChange = { settings.type = it },
+                            onDone = { isChoosingTuning = false },
+                            modifier = modifier,
+                        )
+                    } else if (isInSettings) {
+                        BackHandler { isInSettings = false }
+                        SettingsPage(
+                            a4 = settings.a4,
+                            hasChime = settings.hasChime,
+                            onTuningClick = { isChoosingTuning = true },
+                            onA4Change = { settings.a4 = it },
+                            onChimeChange = { settings.hasChime = it },
+                            onBack = { isInSettings = false },
+                            modifier = modifier,
+                        )
+                    } else {
+                        // Each tab is as the user left it when they come back.
+                        savedTabs.SaveableStateProvider(tab) {
+                            TabContent(
+                                tab,
+                                settings,
+                                onChooseSong = { picker.launch(arrayOf("audio/*")) },
                                 onTuningClick = { isChoosingTuning = true },
-                                onA4Change = { settings.a4 = it },
-                                onChimeChange = { settings.hasChime = it },
-                                onBack = { isInSettings = false },
-                                modifier = modifier,
+                                onSettingsClick = { isInSettings = true },
+                                modifier,
                             )
-                        } else {
-                            // Each tab is as the user left it when they come back.
-                            savedTabs.SaveableStateProvider(tab) {
-                                TabContent(
-                                    tab,
-                                    settings,
-                                    onChooseSong = { picker.launch(arrayOf("audio/*")) },
-                                    onTuningClick = { isChoosingTuning = true },
-                                    onSettingsClick = { isInSettings = true },
-                                    modifier,
-                                )
-                            }
                         }
                     }
                 }
@@ -146,14 +142,6 @@ class MainActivity : ComponentActivity() {
                 onSettingsClick = onSettingsClick,
                 modifier = modifier,
             )
-        }
-    }
-
-    @Composable
-    private fun SystemBarIcons(isLight: Boolean) = SideEffect {
-        WindowCompat.getInsetsController(window, window.decorView).apply {
-            isAppearanceLightStatusBars = !isLight
-            isAppearanceLightNavigationBars = !isLight
         }
     }
 

@@ -55,8 +55,9 @@ sh ./gradlew :app:connectedDebugAndroidTest  # tests in app/src/androidTest, on 
 
 - Dependency and plugin versions go in `gradle/libs.versions.toml`, not in the build files.
 - Repositories are declared only in `settings.gradle.kts`. Declaring one in a module fails the build.
-- The app supports Android 8.0 (API 26) and up, so guard newer APIs with a version check, as
-  `Theme.kt` does.
+- The app supports Android 8.0 (API 26) and up, so guard newer APIs with a version check.
+- The app is always dark, with the colors of the logo as its only accent. Green and red are kept for
+  right and wrong, such as in tune and out of tune. All are in `ui/theme/Color.kt`.
 - Release builds are optimized with R8. Code reached only by reflection or from native code may
   need a rule in `app/src/main/keepRules/`.
 - Text that users see goes in `app/src/main/res/values/strings.xml`.

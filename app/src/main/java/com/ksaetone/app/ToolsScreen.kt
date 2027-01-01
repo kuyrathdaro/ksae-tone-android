@@ -42,7 +42,7 @@ import com.ksaetone.app.chords.ChordKind
 import com.ksaetone.app.chords.GuitarChord
 import com.ksaetone.app.chords.shapes
 import com.ksaetone.app.tuner.SettingsButton
-import com.ksaetone.app.ui.theme.TunerTheme
+import com.ksaetone.app.ui.theme.KsaeToneTheme
 
 private enum class Tool(
     @param:StringRes val label: Int,
@@ -150,5 +150,5 @@ private fun ToolRow(tool: Tool, onClick: () -> Unit) {
 @Preview(showBackground = true)
 @Composable
 private fun ToolMenuPreview() {
-    TunerTheme { Surface { ToolMenu(onOpen = {}, onSettingsClick = {}) } }
+    KsaeToneTheme { Surface { ToolMenu(onOpen = {}, onSettingsClick = {}) } }
 }

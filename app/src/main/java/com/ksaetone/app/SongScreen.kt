@@ -1,6 +1,7 @@
 package com.ksaetone.app
 
 import android.text.format.DateUtils
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -154,7 +155,8 @@ private fun Song(
 @Composable
 private fun SampleNotice() {
     Surface(
-        color = MaterialTheme.colorScheme.errorContainer,
+        color = MaterialTheme.colorScheme.surface,
+        border = BorderStroke(1.dp, MaterialTheme.colorScheme.primary),
         shape = MaterialTheme.shapes.medium,
         modifier = Modifier.fillMaxWidth(),
     ) {
@@ -192,6 +194,7 @@ private fun ChordGrid(
                 color = with(MaterialTheme.colorScheme) {
                     if (index == current) primaryContainer else surfaceVariant
                 },
+                contentColor = MaterialTheme.colorScheme.onSurface,
                 modifier = Modifier.height(64.dp),
             ) {
                 Column(

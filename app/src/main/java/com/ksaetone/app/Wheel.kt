@@ -81,7 +81,7 @@ internal fun Wheel(
         }
     }
 
-    BoxWithConstraints(modifier.fillMaxWidth().height(52.dp)) {
+    BoxWithConstraints(modifier.fillMaxWidth().height(64.dp)) {
         LazyRow(
             Modifier.selectableGroup(),
             list,
@@ -114,7 +114,7 @@ internal fun Wheel(
                         label,
                         fontWeight = if (label == selected) FontWeight.Bold else null,
                         maxLines = 1,
-                        style = MaterialTheme.typography.headlineSmall,
+                        style = MaterialTheme.typography.headlineLarge,
                     )
                 }
             }
@@ -122,7 +122,7 @@ internal fun Wheel(
     }
 }
 
-private const val SIDE_SIZE = 0.85f
+private const val SIDE_SIZE = 0.8f
 private const val SIDE_ALPHA = 0.5f
 
 private fun LazyListState.middle(): Float =

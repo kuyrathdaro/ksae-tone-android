@@ -33,7 +33,6 @@ import androidx.compose.ui.keepScreenOn
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.LiveRegionMode
-import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
@@ -113,7 +112,7 @@ fun ChordLibraryScreen(
                         Text(
                             settings.spelling.nameOf(chord),
                             fontWeight = FontWeight.Bold,
-                            style = MaterialTheme.typography.headlineMedium,
+                            style = MaterialTheme.typography.headlineLarge,
                         )
                     } else {
                         ChordPicker(

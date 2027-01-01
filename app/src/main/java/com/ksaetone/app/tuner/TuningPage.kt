@@ -30,7 +30,6 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
@@ -40,8 +39,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import com.ksaetone.app.R
-import com.ksaetone.app.ui.theme.InTuneGreen
-import com.ksaetone.app.ui.theme.TunerTheme
+import com.ksaetone.app.ui.theme.KsaeToneTheme
 
 /** Shows the instrument with its tuning, and opens the page to choose them. */
 @Composable
@@ -117,7 +115,7 @@ private fun HeadstockChoice(type: GuitarType, isSelected: Boolean, onClick: () -
             Modifier.size(80.dp),
             shape = CircleShape,
             color = colors.surfaceVariant,
-            border = if (isSelected) BorderStroke(3.dp, InTuneGreen) else null,
+            border = if (isSelected) BorderStroke(3.dp, colors.primary) else null,
         ) {
             Box(contentAlignment = Alignment.BottomCenter) {
                 HeadstockThumbnail(type, Modifier.width(66.dp).height(68.dp))
@@ -138,6 +136,7 @@ private fun HeadstockChoice(type: GuitarType, isSelected: Boolean, onClick: () -
 
 @Composable
 private fun StandardTuning(onClick: () -> Unit) {
+    val colors = MaterialTheme.colorScheme
     Column(
         Modifier
             .fillMaxWidth()
@@ -171,8 +170,8 @@ private fun StandardTuning(onClick: () -> Unit) {
                 }
             }
             Canvas(Modifier.size(24.dp)) {
-                drawCircle(InTuneGreen)
-                drawCheck(center, size.width / 2, Color.White)
+                drawCircle(colors.primary)
+                drawCheck(center, size.width / 2, colors.onPrimary)
             }
         }
         Box(
@@ -180,7 +179,7 @@ private fun StandardTuning(onClick: () -> Unit) {
                 .padding(top = 12.dp)
                 .fillMaxWidth()
                 .height(2.dp)
-                .background(InTuneGreen)
+                .background(colors.primary)
         )
     }
 }
@@ -228,7 +227,7 @@ internal fun TunerPage(
 @Preview(showBackground = true)
 @Composable
 private fun TuningPagePreview() {
-    TunerTheme {
+    KsaeToneTheme {
         Surface { TuningPage(GuitarType.Acoustic, onTypeChange = {}, onDone = {}) }
     }
 }

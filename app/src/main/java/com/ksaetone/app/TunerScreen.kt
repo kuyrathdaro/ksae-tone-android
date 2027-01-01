@@ -54,7 +54,7 @@ import com.ksaetone.app.tuner.TunerReading
 import com.ksaetone.app.tuner.TuningButton
 import com.ksaetone.app.tuner.centsBetween
 import com.ksaetone.app.tuner.headstockUnit
-import com.ksaetone.app.ui.theme.TunerTheme
+import com.ksaetone.app.ui.theme.KsaeToneTheme
 import kotlin.math.abs
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -281,7 +281,7 @@ private fun AutoSwitch(isAuto: Boolean, onAutoChange: (Boolean) -> Unit) {
 @Preview(showBackground = true)
 @Composable
 private fun TunerAcousticPreview() {
-    TunerTheme {
+    KsaeToneTheme {
         Surface {
             TunerContent(
                 reading = TunerReading(GuitarString.A, 108.9, 110.0),
@@ -302,7 +302,7 @@ private fun TunerAcousticPreview() {
 @Preview(showBackground = true)
 @Composable
 private fun TunerElectricPreview() {
-    TunerTheme {
+    KsaeToneTheme {
         Surface {
             TunerContent(
                 reading = TunerReading(GuitarString.G, 196.1, 196.0),

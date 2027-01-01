@@ -108,23 +108,31 @@ private val SHORT_SCREEN = 490.dp
 
 @Composable
 private fun Necks(pages: ShapePages, check: ChordCheck?, modifier: Modifier = Modifier) {
-    // Otherwise the old pager would look for a shape that the new chord may not have.
-    key(pages) {
-        HorizontalPager(pages.pager, modifier) { page ->
-            val shape = pages.shapes[page]
-            val description = shapeDescription(shape)
-            Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                Fretboard(
-                    shape,
-                    stringResults(shape, check?.takeIf { it.shape == shape }),
-                    Modifier
-                        .aspectRatio(FRETBOARD_RATIO)
-                        .semantics { contentDescription = description },
-                )
+    BoxWithConstraints(modifier) {
+        val sideSpace = maxWidth * SIDE_SPACE
+        // Otherwise the old pager would look for a shape that the new chord may not have.
+        key(pages) {
+            HorizontalPager(pages.pager, Modifier.fillMaxSize()) { page ->
+                val shape = pages.shapes[page]
+                val description = shapeDescription(shape)
+                Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                    Fretboard(
+                        shape,
+                        stringResults(shape, check?.takeIf { it.shape == shape }),
+                        Modifier
+                            // Leaves the same space on both sides, however wide the screen is.
+                            .padding(horizontal = sideSpace)
+                            .aspectRatio(FRETBOARD_RATIO)
+                            .semantics { contentDescription = description },
+                    )
+                }
             }
         }
     }
 }
+
+/** The part of the width that stays empty on each side of the neck. */
+private const val SIDE_SPACE = 0.16f
 
 /** A dot for every shape. Screen readers say where on the neck the one on the screen is. */
 @Composable

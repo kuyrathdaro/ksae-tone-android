@@ -43,7 +43,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import com.ksaetone.app.R
-import com.ksaetone.app.ui.theme.TunerTheme
+import com.ksaetone.app.ui.theme.KsaeToneTheme
 
 /** Covers the tunings in common use, such as 432 and 442 Hz. */
 private val A4_RANGE = 430..450
@@ -187,7 +187,7 @@ private fun PitchStep(
 @Preview(showBackground = true)
 @Composable
 private fun SettingsPagePreview() {
-    TunerTheme {
+    KsaeToneTheme {
         Surface {
             SettingsPage(
                 a4 = STANDARD_A4,
