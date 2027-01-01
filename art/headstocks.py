@@ -16,8 +16,6 @@ import bpy
 from PIL import Image
 from shapely.geometry import Point, Polygon
 
-from logo import logo
-
 WIDTH, HEIGHT = 320, 420
 PIXELS = 4  # per unit
 PEG_FRAMES = 12  # over half a turn, after which a peg looks the same again
@@ -173,15 +171,6 @@ def wood(dark, middle, light, pores, rotation=0.0, flame=0.0, edge=None, burst=(
     return build
 
 
-def pearl(tree, shader):
-    cells = noise(tree, coordinates(tree, (1, 1, 1)), 1.6, 3, 2.5)
-    color = ramp(tree, cells, [
-        (0.30, (0.45, 0.72, 0.70)), (0.45, (0.92, 0.90, 0.84)),
-        (0.56, (0.86, 0.66, 0.72)), (0.70, (0.62, 0.80, 0.90)),
-    ])
-    tree.links.new(color, shader.inputs["Base Color"])
-
-
 def winding(tree, shader):
     """Wire wound around the string, which runs along the y axis of its object."""
     wave = tree.nodes.new("ShaderNodeTexWave")
@@ -195,9 +184,7 @@ def winding(tree, shader):
 
 
 def area(curves, inset=0.0):
-    """The shape of [curves], or a polygon, made smaller by [inset] on all sides."""
-    if isinstance(curves, Polygon):
-        return curves.buffer(-inset)
+    """The shape of [curves], made smaller by [inset] on all sides."""
     points = []
     for a, b, c, d in curves:
         for step in range(40):
@@ -411,7 +398,6 @@ def headstock(kind, path, scale, samples):
     metal = metals()
     bone = material("bone", (0.80, 0.70, 0.50), 0, 0.35, 0.3)
     black = material("black", (0.012, 0.011, 0.012), 0, 0.25, 0.6)
-    shell = material("shell", (0.9, 0.9, 0.9), 0.15, 0.18, 1.0, pearl)
     board = material("board", (0.1, 0.05, 0.03), 0, 0.5, 0.0, wood(
         (0.018, 0.009, 0.006), (0.055, 0.026, 0.016), (0.10, 0.050, 0.030), 0.7))
 
@@ -437,13 +423,7 @@ def headstock(kind, path, scale, samples):
     ivory = material("ivory", (0.95, 0.90, 0.76), 0, 0.3, 0.5)
     box(124, 334, 196, 345, -6, 6.5, ivory, 1.0)
 
-    # The app's logo in mother-of-pearl.
-    def emblem(x, y, height):
-        for shape in logo(x, y, height):
-            outline("emblem", shape, 0.75, 1, 0.1, shell)
-
     if kind == "acoustic":
-        emblem(160, 91, 38)
         cover = [
             ((160, 268), (164, 280), (175, 286), (175, 304)),
             ((175, 304), (175, 314), (172, 322), (172, 331)),
@@ -457,7 +437,6 @@ def headstock(kind, path, scale, samples):
             cylinder((160, y, 1.8), (160, y, 2.6), 2.1, metal["steel"], 0.4)
             box(158.4, y - 0.3, 161.6, y + 0.3, 2.2, 2.75, metal["hole"])
     else:
-        emblem(214, 62, 24)
         # Holds the two thinnest strings down, as their posts are far from the nut.
         cylinder((181, 226, 1), (181, 226, 4.0), 5.2, metal["chrome"], 0.8)
         cylinder((181, 226, 4), (181, 226, 7.2), 2.6, metal["chrome"], 0.7)

@@ -1,16 +1,24 @@
 # Instructions for coding agents
 
-Android app for Ksae Tone, written in Kotlin with Jetpack Compose. One `:app` module with two
-tabs: choose a song, play it and follow its chords, or tune a guitar.
+Android app for Ksae Tone, written in Kotlin with Jetpack Compose. One `:app` module with three
+tabs: choose a song, play it and follow its chords; tune a guitar; or open a tool, such as the
+chord library, which also checks how you play a chord.
 
 - `audio/` decodes a song to mono samples at the rate the model needs, and records the microphone.
 - `chords/` turns those samples into timed chords.
+  It also has the finger shapes of the chord library, and `NoteDetector`, which finds the notes of a
+  strum by comparing spectra, without a model.
 - `SongViewModel` connects the two to playback, and `SongScreen` draws the result.
+- `ToolsScreen` is the menu of tools. `ChordLibraryScreen` has the sliders of `ChordPicker.kt` above
+  the finger diagram of `ChordLayout.kt`, and listens when the user taps the microphone.
 - `tuner/` finds the pitch of a plucked string and draws the headstock and pitch display.
   The headstocks and pegs are pictures in `res/drawable-nodpi/`, made by `art/headstocks.py`.
-  `TunerScreen` asks for the microphone and connects them. The sound is never stored or sent anywhere.
-- `art/logo.py` draws the app's logo. It makes the launcher icon, and `art/headstocks.py` puts the
-  same shapes on the guitars. Change the logo there, not in the files it makes.
+  `TunerScreen` connects them.
+- `MicrophoneAccess.kt` asks for the microphone, for the tuner and the chord check. The sound is
+  never stored or sent anywhere.
+- `GuitarSettings` keeps what the user has set. The settings page opens from the gear on every tab.
+- `art/logo.py` draws the app's logo and makes the launcher icon. Change the logo there, not in the
+  files it makes. The guitars do not have the logo on them.
 
 The chord-detection model is trained in
 [ksae-tone-ai](https://github.com/kuyrathdaro/ksae-tone-ai). Its README describes the
@@ -47,8 +55,9 @@ sh ./gradlew :app:connectedDebugAndroidTest  # tests in app/src/androidTest, on 
 
 - Dependency and plugin versions go in `gradle/libs.versions.toml`, not in the build files.
 - Repositories are declared only in `settings.gradle.kts`. Declaring one in a module fails the build.
-- The app supports Android 8.0 (API 26) and up, so guard newer APIs with a version check, as
-  `Theme.kt` does.
+- The app supports Android 8.0 (API 26) and up, so guard newer APIs with a version check.
+- The app is always dark, with the amber of the logo as its only accent. Green and red are kept for
+  right and wrong, such as in tune and out of tune. All are in `ui/theme/Color.kt`.
 - Release builds are optimized with R8. Code reached only by reflection or from native code may
   need a rule in `app/src/main/keepRules/`.
 - Text that users see goes in `app/src/main/res/values/strings.xml`.
