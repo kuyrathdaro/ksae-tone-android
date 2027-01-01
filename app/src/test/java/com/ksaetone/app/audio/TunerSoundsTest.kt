@@ -1,8 +1,13 @@
 package com.ksaetone.app.audio
 
+import com.ksaetone.app.chords.ALL_CHORDS
+import com.ksaetone.app.chords.NoteDetector
+import com.ksaetone.app.chords.checkChord
+import com.ksaetone.app.chords.shapes
 import com.ksaetone.app.tuner.GuitarString
 import com.ksaetone.app.tuner.PitchDetector
 import com.ksaetone.app.tuner.centsBetween
+import com.ksaetone.app.tuner.noteFrequency
 import kotlin.math.abs
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
@@ -31,5 +36,21 @@ class TunerSoundsTest {
         assertEquals(0, chime.first().toInt())
         assertEquals(0.0, chime.last().toDouble(), 30.0)
         assertTrue(chime.maxOf { abs(it.toInt()) } < 32_000)
+    }
+
+    @Test
+    fun strumHasTheNotesOfItsChordWithoutClipping() {
+        val detector = NoteDetector(MICROPHONE_SAMPLE_RATE)
+        for (chord in ALL_CHORDS) {
+            for (shape in chord.shapes()) {
+                val sound = strum(shape.notes().filterNotNull().map { noteFrequency(it, 440) })
+                assertEquals(0, sound.first().toInt())
+                assertEquals(0, sound.last().toInt())
+                assertTrue(sound.maxOf { abs(it.toInt()) } < 32_000)
+                val frame = FloatArray(NoteDetector.FRAME_SIZE) { sound[it + 12_000] / 32768f }
+                val heard = detector.detect(frame)!!
+                assertTrue(chord.name, checkChord(chord, shape, heard).isRight)
+            }
+        }
     }
 }

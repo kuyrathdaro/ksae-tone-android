@@ -1,0 +1,13 @@
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp"
+    android:height="24dp"
+    android:viewportWidth="24"
+    android:viewportHeight="24">
+    <!-- A chord diagram: the nut, three strings, two frets and two fingers. -->
+    <path
+        android:fillColor="#FF000000"
+        android:pathData="M4,3 H20 V6 H4 Z M4,6 H5.6 V21 H4 Z M11.2,6 H12.8 V21 H11.2 Z M18.4,6 H20 V21 H18.4 Z M4,12.7 H20 V14.3 H4 Z M4,19.4 H20 V21 H4 Z" />
+    <path
+        android:fillColor="#FF000000"
+        android:pathData="M12,6.8 A2.6,2.6 0 1 1 11.99,6.8 Z M19.2,14.4 A2.6,2.6 0 1 1 19.19,14.4 Z" />
+</vector>

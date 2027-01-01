@@ -8,6 +8,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
@@ -39,6 +40,7 @@ import com.ksaetone.app.audio.MAX_SONG_MINUTES
 import com.ksaetone.app.chords.ChordSegment
 import com.ksaetone.app.chords.NO_CHORD
 import com.ksaetone.app.chords.indexAt
+import com.ksaetone.app.tuner.SettingsButton
 import com.ksaetone.app.ui.theme.KsaeToneTheme
 
 @Composable
@@ -49,13 +51,19 @@ fun SongScreen(
     onChooseSong: () -> Unit,
     onTogglePlay: () -> Unit,
     onSeek: (Double) -> Unit,
+    onSettingsClick: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     Column(
-        modifier = modifier.fillMaxSize().padding(16.dp),
+        modifier = modifier.fillMaxSize().padding(start = 16.dp, end = 16.dp, bottom = 16.dp),
         verticalArrangement = Arrangement.spacedBy(16.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
+        // Lines up with the gear of the other tabs, closer to the edge than the rest.
+        SettingsButton(
+            onSettingsClick,
+            Modifier.align(Alignment.End).padding(top = 8.dp).offset(x = 12.dp),
+        )
         when (state) {
             SongState.Empty -> Message(stringResource(R.string.intro), Modifier.weight(1f))
 
@@ -222,6 +230,7 @@ private fun SongScreenPreview() {
             onChooseSong = {},
             onTogglePlay = {},
             onSeek = {},
+            onSettingsClick = {},
         )
     }
 }

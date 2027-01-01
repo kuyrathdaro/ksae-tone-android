@@ -17,7 +17,7 @@ enum class GuitarString(val number: Int, val letter: String, private val midiNot
     HighE(1, "E", 64);
 
     /** In Hz, when the A above middle C is at [a4] Hz. */
-    fun frequency(a4: Int = STANDARD_A4): Double = a4 * 2.0.pow((midiNote - 69) / 12.0)
+    fun frequency(a4: Int = STANDARD_A4): Double = noteFrequency(midiNote, a4)
 
     /** Tells strings with the same letter apart: the thickest is E2, the thinnest E4. */
     val octave: Int get() = midiNote / 12 - 1
@@ -27,6 +27,9 @@ enum class GuitarString(val number: Int, val letter: String, private val midiNot
             entries.minBy { abs(centsBetween(it.frequency(a4), frequency)) }
     }
 }
+
+/** The frequency of [midiNote] in Hz, when the A above middle C is at [a4] Hz. */
+fun noteFrequency(midiNote: Int, a4: Int): Double = a4 * 2.0.pow((midiNote - 69) / 12.0)
 
 /** How far [to] is above [from], in hundredths of a semitone. */
 fun centsBetween(from: Double, to: Double): Double = 1200 * log2(to / from)

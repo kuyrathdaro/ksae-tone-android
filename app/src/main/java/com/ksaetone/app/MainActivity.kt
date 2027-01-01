@@ -24,11 +24,14 @@ import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.core.view.WindowCompat
+import com.ksaetone.app.tuner.SettingsPage
+import com.ksaetone.app.tuner.TuningPage
 import com.ksaetone.app.ui.theme.KsaeToneTheme
 import com.ksaetone.app.ui.theme.TunerTheme
 
@@ -43,11 +46,15 @@ class MainActivity : ComponentActivity() {
                 val picker = rememberLauncherForActivityResult(
                     ActivityResultContracts.OpenDocument()
                 ) { uri -> uri?.let(viewModel::open) }
+                val settings = rememberGuitarSettings()
+                val savedTabs = rememberSaveableStateHolder()
                 var tab by rememberSaveable { mutableStateOf(Tab.Song) }
+                var isInSettings by rememberSaveable { mutableStateOf(false) }
+                var isChoosingTuning by rememberSaveable { mutableStateOf(false) }
                 BackHandler(enabled = tab != Tab.Song) { tab = Tab.Song }
-                val isTuner = tab == Tab.Tuner
-                SystemBarIcons(isLight = isTuner || isSystemInDarkTheme())
-                TunerTheme(isTuner) {
+                val isDark = tab != Tab.Song
+                SystemBarIcons(isLight = isDark || isSystemInDarkTheme())
+                TunerTheme(isDark) {
                     Scaffold(
                         modifier = Modifier.fillMaxSize(),
                         bottomBar = {
@@ -55,33 +62,90 @@ class MainActivity : ComponentActivity() {
                                 // The tuner would hear the song instead of the guitar.
                                 if (it == Tab.Tuner) viewModel.pause()
                                 tab = it
+                                isInSettings = false
+                                isChoosingTuning = false
                             }
                         },
                     ) { innerPadding ->
                         val modifier = Modifier.padding(innerPadding)
-                        when (tab) {
-                            Tab.Song -> SongScreen(
-                                state = viewModel.state,
-                                isPlaying = viewModel.isPlaying,
-                                position = { viewModel.positionSeconds },
-                                onChooseSong = { picker.launch(arrayOf("audio/*")) },
-                                onTogglePlay = viewModel::togglePlay,
-                                onSeek = viewModel::seekTo,
+                        if (isChoosingTuning) {
+                            BackHandler { isChoosingTuning = false }
+                            TuningPage(
+                                type = settings.type,
+                                onTypeChange = { settings.type = it },
+                                onDone = { isChoosingTuning = false },
                                 modifier = modifier,
                             )
-
-                            Tab.Tuner -> TunerScreen(
-                                canAskAgain = {
-                                    shouldShowRequestPermissionRationale(
-                                        Manifest.permission.RECORD_AUDIO
-                                    )
-                                },
+                        } else if (isInSettings) {
+                            BackHandler { isInSettings = false }
+                            SettingsPage(
+                                a4 = settings.a4,
+                                hasChime = settings.hasChime,
+                                onTuningClick = { isChoosingTuning = true },
+                                onA4Change = { settings.a4 = it },
+                                onChimeChange = { settings.hasChime = it },
+                                onBack = { isInSettings = false },
                                 modifier = modifier,
                             )
+                        } else {
+                            // Each tab is as the user left it when they come back.
+                            savedTabs.SaveableStateProvider(tab) {
+                                TabContent(
+                                    tab,
+                                    settings,
+                                    onChooseSong = { picker.launch(arrayOf("audio/*")) },
+                                    onTuningClick = { isChoosingTuning = true },
+                                    onSettingsClick = { isInSettings = true },
+                                    modifier,
+                                )
+                            }
                         }
                     }
                 }
             }
+        }
+    }
+
+    @Composable
+    private fun TabContent(
+        tab: Tab,
+        settings: GuitarSettings,
+        onChooseSong: () -> Unit,
+        onTuningClick: () -> Unit,
+        onSettingsClick: () -> Unit,
+        modifier: Modifier = Modifier,
+    ) {
+        val canAskAgain = {
+            shouldShowRequestPermissionRationale(Manifest.permission.RECORD_AUDIO)
+        }
+        when (tab) {
+            Tab.Song -> SongScreen(
+                state = viewModel.state,
+                isPlaying = viewModel.isPlaying,
+                position = { viewModel.positionSeconds },
+                onChooseSong = onChooseSong,
+                onTogglePlay = viewModel::togglePlay,
+                onSeek = viewModel::seekTo,
+                onSettingsClick = onSettingsClick,
+                modifier = modifier,
+            )
+
+            Tab.Chords -> ChordsScreen(
+                settings = settings,
+                canAskAgain = canAskAgain,
+                // The song would drown out the chord, or be heard instead of the guitar.
+                onSound = viewModel::pause,
+                onSettingsClick = onSettingsClick,
+                modifier = modifier,
+            )
+
+            Tab.Tuner -> TunerScreen(
+                settings = settings,
+                canAskAgain = canAskAgain,
+                onTuningClick = onTuningClick,
+                onSettingsClick = onSettingsClick,
+                modifier = modifier,
+            )
         }
     }
 
@@ -102,6 +166,7 @@ class MainActivity : ComponentActivity() {
 
 private enum class Tab(@param:StringRes val label: Int, @param:DrawableRes val icon: Int) {
     Song(R.string.tab_song, R.drawable.ic_song),
+    Chords(R.string.tab_chords, R.drawable.ic_chords),
     Tuner(R.string.tab_tuner, R.drawable.ic_tuner),
 }
 

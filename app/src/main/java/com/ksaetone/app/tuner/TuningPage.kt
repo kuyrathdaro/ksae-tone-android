@@ -213,7 +213,7 @@ internal fun TunerPage(
             verticalAlignment = Alignment.CenterVertically,
         ) {
             IconButton(onBack) {
-                Icon(painterResource(R.drawable.ic_back), stringResource(R.string.tuner_back))
+                Icon(painterResource(R.drawable.ic_back), stringResource(R.string.back))
             }
             Text(
                 title,

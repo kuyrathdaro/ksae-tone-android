@@ -17,6 +17,7 @@ import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.FilledTonalIconButton
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
@@ -47,6 +48,14 @@ import com.ksaetone.app.ui.theme.TunerTheme
 /** Covers the tunings in common use, such as 432 and 442 Hz. */
 private val A4_RANGE = 430..450
 
+/** The gear that opens the settings. Every tab has one at the top. */
+@Composable
+fun SettingsButton(onClick: () -> Unit, modifier: Modifier = Modifier) {
+    IconButton(onClick, modifier) {
+        Icon(painterResource(R.drawable.ic_settings), stringResource(R.string.settings))
+    }
+}
+
 @Composable
 fun SettingsPage(
     a4: Int,
@@ -58,9 +67,9 @@ fun SettingsPage(
     modifier: Modifier = Modifier,
 ) {
     var isCalibrating by rememberSaveable { mutableStateOf(false) }
-    TunerPage(stringResource(R.string.tuner_settings), onBack, modifier) {
+    TunerPage(stringResource(R.string.settings), onBack, modifier) {
         Text(
-            stringResource(R.string.tuner_settings_general),
+            stringResource(R.string.settings_general),
             Modifier
                 .padding(start = 16.dp, top = 8.dp, end = 16.dp, bottom = 8.dp)
                 .semantics { heading() },
