@@ -31,12 +31,10 @@
     <string name="chords_fret_n">%1$dth fret</string>
     <string name="chords_place">%1$s · shape %2$d of %3$d</string>
     <string name="chords_library">Chord Library</string>
-    <string name="chords_library_help">See where your fingers go</string>
-    <string name="chords_check_help">Play a chord and find out if it is right</string>
+    <string name="chords_library_help">See where your fingers go, and check how you play</string>
     <string name="chords_filter">Search and levels</string>
     <string name="chords_close_filter">Close search and levels</string>
     <string name="chords_level_count">%1$s: %2$d of %3$d chords</string>
-    <string name="chords_start">Start listening</string>
     <string name="chords_hear">Hear the chord</string>
     <string name="chords_check">Check me</string>
     <string name="chords_stop">Stop</string>

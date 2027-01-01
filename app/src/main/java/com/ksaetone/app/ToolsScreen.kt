@@ -50,7 +50,6 @@ private enum class Tool(
     @param:DrawableRes val icon: Int,
 ) {
     ChordLibrary(R.string.chords_library, R.string.chords_library_help, R.drawable.ic_chords),
-    CheckMe(R.string.chords_check, R.string.chords_check_help, R.drawable.ic_microphone),
 }
 
 /**
@@ -68,7 +67,7 @@ fun ToolsScreen(
     modifier: Modifier = Modifier,
 ) {
     var tool by rememberSaveable { mutableStateOf<Tool?>(null) }
-    // Both tools show the same chord, so that one can look it up and then check it.
+    // Kept here, so that the library opens with the chord that it was closed with.
     var root by rememberSaveable { mutableIntStateOf(0) }
     var kind by rememberSaveable { mutableStateOf(ChordKind.Major) }
     val chord = GuitarChord(root, kind)
@@ -82,10 +81,7 @@ fun ToolsScreen(
     when (tool) {
         null -> ToolMenu({ tool = it }, onSettingsClick, modifier)
 
-        Tool.ChordLibrary ->
-            ChordLibraryScreen(settings, chord, changeChord, onSound, onBack = close, modifier)
-
-        Tool.CheckMe -> ChordCheckScreen(
+        Tool.ChordLibrary -> ChordLibraryScreen(
             settings, chord, changeChord, canAskAgain, onSound, onBack = close, modifier,
         )
     }

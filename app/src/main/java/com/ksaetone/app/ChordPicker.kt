@@ -15,12 +15,6 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.widthIn
-import androidx.compose.foundation.lazy.LazyRow
-import androidx.compose.foundation.lazy.itemsIndexed
-import androidx.compose.foundation.lazy.rememberLazyListState
-import androidx.compose.foundation.selection.selectable
-import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardActions
@@ -40,13 +34,18 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
@@ -68,6 +67,7 @@ import com.ksaetone.app.chords.NOTE_NAMES
 import com.ksaetone.app.chords.couldBeChord
 import com.ksaetone.app.chords.findChord
 import com.ksaetone.app.chords.shapes
+import com.ksaetone.app.tuner.drawTunerGrid
 import com.ksaetone.app.ui.theme.InTuneGreen
 import com.ksaetone.app.ui.theme.OffTuneRed
 
@@ -120,19 +120,82 @@ internal fun ChordPicker(
                 style = MaterialTheme.typography.bodySmall,
             )
         }
-        val roots = level.roots(chord)
-        ChoiceRow(roots.map { NOTE_NAMES[it] }, roots.indexOf(chord.root)) { index ->
-            val wanted = chord.copy(root = roots[index])
-            // A beginner who goes from D minor to C gets C major, as C minor is not on the level.
-            onChordChange(if (wanted.root == chord.root) wanted else level.nearest(wanted))
-        }
-        val kinds = level.kinds(chord)
-        ChoiceRow(kinds.map { kindLabel(it) }, kinds.indexOf(chord.kind)) {
-            onChordChange(chord.copy(kind = kinds[it]))
-        }
+        ChordWheels(chord, onChordChange, level)
         ChordTitle(chord)
     }
 }
+
+/**
+ * A slider for the root and one for the kind of chord. They stand on the line and in the circle
+ * that the tuner shows its notes in.
+ */
+@Composable
+private fun ChordWheels(
+    chord: GuitarChord,
+    onChordChange: (GuitarChord) -> Unit,
+    level: ChordLevel,
+) {
+    // Sliding from D minor past C to E should end at E minor, also where C minor is not offered.
+    var wantedKind by rememberSaveable { mutableStateOf(chord.kind) }
+    var reached by remember { mutableStateOf(chord) }
+    // A search or another level chose this chord.
+    LaunchedEffect(chord) { if (chord != reached) wantedKind = chord.kind }
+    val roots = level.roots(chord)
+    val kinds = level.kinds(chord)
+    val kindLabels = kinds.map { kindLabel(it) }
+    val colors = MaterialTheme.colorScheme
+    val line = colors.outline
+    val pill = colors.surfaceVariant
+    val fill = colors.background
+    Column(
+        Modifier.drawBehind {
+            drawTunerGrid(colors.outlineVariant, size.height)
+            val rootY = ROOT_HEIGHT.toPx() / 2
+            val kindY = (ROOT_HEIGHT + KIND_HEIGHT / 2).toPx()
+            val width = 1.5.dp.toPx()
+            drawLine(line, Offset(center.x, 0f), Offset(center.x, size.height), width)
+            drawCircle(fill, RING.toPx(), Offset(center.x, rootY))
+            drawCircle(line, RING.toPx(), Offset(center.x, rootY), style = Stroke(2.dp.toPx()))
+            val pillSize = Size(KIND_WIDTH.toPx(), 36.dp.toPx())
+            drawRoundRect(
+                pill,
+                Offset(center.x - pillSize.width / 2, kindY - pillSize.height / 2),
+                pillSize,
+                CornerRadius(pillSize.height / 2),
+            )
+        },
+    ) {
+        Wheel(
+            roots.map { NOTE_NAMES[it] },
+            NOTE_NAMES[chord.root],
+            onSelect = {
+                val root = NOTE_NAMES.indexOf(it)
+                reached = level.nearest(GuitarChord(root, wantedKind))
+                onChordChange(reached)
+            },
+            itemWidth = 72.dp,
+            height = ROOT_HEIGHT,
+            style = MaterialTheme.typography.headlineMedium,
+        )
+        Wheel(
+            kindLabels,
+            kindLabel(chord.kind),
+            onSelect = {
+                val kind = kinds[kindLabels.indexOf(it)]
+                wantedKind = kind
+                onChordChange(chord.copy(kind = kind))
+            },
+            itemWidth = KIND_WIDTH,
+            height = KIND_HEIGHT,
+            style = MaterialTheme.typography.titleLarge,
+        )
+    }
+}
+
+private val ROOT_HEIGHT = 72.dp
+private val KIND_HEIGHT = 48.dp
+private val KIND_WIDTH = 92.dp
+private val RING = 32.dp
 
 /** The way back, the name of the page, and what [end] adds on the other side. */
 @Composable
@@ -272,46 +335,6 @@ private fun ChordSearch(
     }
 }
 
-/** Words in a row to swipe through, of which one is selected. Keeps that one in sight. */
-@Composable
-private fun ChoiceRow(labels: List<String>, selected: Int, onSelect: (Int) -> Unit) {
-    val list = rememberLazyListState()
-    LaunchedEffect(selected) {
-        val layout = list.layoutInfo
-        val item = layout.visibleItemsInfo.find { it.index == selected }
-        val isInSight = item != null && item.offset >= 0 &&
-            item.offset + item.size <= layout.viewportEndOffset
-        if (!isInSight) list.animateScrollToItem(selected)
-    }
-    val colors = MaterialTheme.colorScheme
-    LazyRow(
-        Modifier.fillMaxWidth().padding(vertical = 2.dp).selectableGroup(),
-        list,
-        contentPadding = PaddingValues(horizontal = 12.dp),
-        horizontalArrangement = Arrangement.spacedBy(4.dp),
-    ) {
-        itemsIndexed(labels) { index, label ->
-            val isSelected = index == selected
-            Box(
-                Modifier
-                    .height(40.dp)
-                    .widthIn(min = 48.dp)
-                    .clip(CircleShape)
-                    .background(if (isSelected) colors.primary else Color.Transparent)
-                    .selectable(isSelected, role = Role.RadioButton) { onSelect(index) }
-                    .padding(horizontal = 14.dp),
-                contentAlignment = Alignment.Center,
-            ) {
-                Text(
-                    label,
-                    color = if (isSelected) colors.onPrimary else colors.onSurfaceVariant,
-                    style = MaterialTheme.typography.titleMedium,
-                )
-            }
-        }
-    }
-}
-
 @Composable
 private fun kindLabel(kind: ChordKind): String = when (kind) {
     ChordKind.Major -> stringResource(R.string.chords_major)
@@ -335,7 +358,7 @@ internal fun ChordTitle(chord: GuitarChord) {
                 stringResource(R.string.chords_two_names, chord.name, otherName)
             },
             Modifier.semantics { heading() },
-            style = MaterialTheme.typography.headlineMedium,
+            style = MaterialTheme.typography.titleLarge,
         )
         val notes = noteNames(chord.notes)
         val root = NOTE_NAMES[chord.root]

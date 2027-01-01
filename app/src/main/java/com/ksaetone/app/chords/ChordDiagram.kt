@@ -67,11 +67,22 @@ enum class StringResult { Heard, NotHeard }
 fun Fretboard(shape: ChordShape, results: List<StringResult?>, modifier: Modifier = Modifier) {
     val measurer = rememberTextMeasurer()
     val marks = MaterialTheme.colorScheme.onSurfaceVariant
+    val background = MaterialTheme.colorScheme.background
     Canvas(modifier) {
         val top = size.height * 0.12f
         val side = size.width * 0.13f
         drawMarks(shape, side, top, marks)
-        inset(side, top, side * 0.45f, 0f) { drawNeck(measurer, shape, results) }
+        inset(side, top, side * 0.45f, 0f) {
+            drawNeck(measurer, shape, results)
+            // The neck goes on, so it fades out instead of ending.
+            drawRect(
+                Brush.verticalGradient(
+                    listOf(background.copy(alpha = 0f), background),
+                    startY = size.height * 0.9f,
+                    endY = size.height,
+                )
+            )
+        }
         if (shape.firstFret > 1) {
             val row = (size.height - top) / FRETS
             drawLabel(
@@ -151,12 +162,29 @@ private fun DrawScope.drawNeck(
     }
     if (shape.firstFret == 1) drawNut(row * 0.1f) else drawFret(0f, row * 0.035f)
 
+    drawBinding()
+
     for (index in 0 until STRINGS) {
         drawString(index, shape.frets[index] == MUTED, results.getOrNull(index))
     }
     for (press in shape.presses()) {
         val y = row * (press.fret - shape.firstFret + 0.52f)
         drawFinger(measurer, press, y, results)
+    }
+}
+
+/** The light edges of the neck, which the acoustic headstock has too. */
+private fun DrawScope.drawBinding() {
+    val width = size.width * 0.02f
+    for (x in listOf(0f, size.width - width)) {
+        drawRect(
+            Brush.horizontalGradient(listOf(Ivory, IvoryShade), x, x + width),
+            Offset(x, 0f),
+            Size(width, size.height),
+        )
+    }
+    for (x in listOf(width, size.width - 1.6f * width)) {
+        drawRect(Color.Black.copy(alpha = 0.45f), Offset(x, 0f), Size(width * 0.6f, size.height))
     }
 }
 
@@ -255,7 +283,17 @@ private fun DrawScope.drawFinger(
     val start = Offset(left - radius, y - radius)
     val area = Size(right - left + 2 * radius, 2 * radius)
     drawRoundRect(Color.Black.copy(alpha = 0.4f), start + Offset(0f, radius * 0.18f), area, corner)
-    drawRoundRect(color, start, area, corner)
+    drawRoundRect(
+        // Light from above makes the finger tips round.
+        Brush.verticalGradient(
+            listOf(lerp(color, Color.White, 0.35f), color, lerp(color, Color.Black, 0.16f)),
+            start.y,
+            start.y + area.height,
+        ),
+        start,
+        area,
+        corner,
+    )
     drawLabel(
         measurer,
         "${press.finger}",

@@ -1,16 +1,16 @@
 # Instructions for coding agents
 
 Android app for Ksae Tone, written in Kotlin with Jetpack Compose. One `:app` module with three
-tabs: choose a song, play it and follow its chords; tune a guitar; or open a tool, which looks up
-a chord or checks how you play it.
+tabs: choose a song, play it and follow its chords; tune a guitar; or open a tool, such as the
+chord library, which also checks how you play a chord.
 
 - `audio/` decodes a song to mono samples at the rate the model needs, and records the microphone.
 - `chords/` turns those samples into timed chords.
   It also has the finger shapes of the chord library, and `NoteDetector`, which finds the notes of a
   strum by comparing spectra, without a model.
 - `SongViewModel` connects the two to playback, and `SongScreen` draws the result.
-- `ToolsScreen` is the menu of tools. `ChordLibraryScreen` and `ChordCheckScreen` share their rows
-  in `ChordPicker.kt` and their finger diagram in `ChordLayout.kt`.
+- `ToolsScreen` is the menu of tools. `ChordLibraryScreen` has the sliders of `ChordPicker.kt` above
+  the finger diagram of `ChordLayout.kt`, and listens when the user taps "Check me".
 - `tuner/` finds the pitch of a plucked string and draws the headstock and pitch display.
   The headstocks and pegs are pictures in `res/drawable-nodpi/`, made by `art/headstocks.py`.
   `TunerScreen` connects them.

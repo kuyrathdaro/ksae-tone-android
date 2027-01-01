@@ -143,14 +143,18 @@ private fun ShapeDots(pages: ShapePages) {
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Text(
-            stringResource(
-                R.string.chords_place, place, pages.pager.currentPage + 1, pages.shapes.size,
-            ),
+            if (pages.shapes.size == 1) {
+                place
+            } else {
+                stringResource(
+                    R.string.chords_place, place, pages.pager.currentPage + 1, pages.shapes.size,
+                )
+            },
             Modifier.semantics { liveRegion = LiveRegionMode.Polite },
             color = colors.onSurfaceVariant,
             style = MaterialTheme.typography.bodyMedium,
         )
-        for (other in pages.shapes) {
+        if (pages.shapes.size > 1) for (other in pages.shapes) {
             val color = if (other == shape) colors.primary else colors.outlineVariant
             Box(Modifier.size(8.dp).background(color, CircleShape))
         }

@@ -127,7 +127,7 @@ fun PitchDisplay(
         fun xOf(cents: Float) =
             center.x + cents.coerceIn(-EDGE_CENTS, EDGE_CENTS) / EDGE_CENTS * reach
 
-        drawGrid(colors.outlineVariant, end)
+        drawTunerGrid(colors.outlineVariant, end)
         val signInset = 24.dp.toPx()
         drawCentered(flat, colors.onSurfaceVariant, Offset(signInset, signInset))
         drawCentered(sharp, colors.onSurfaceVariant, Offset(size.width - signInset, signInset))
@@ -230,7 +230,7 @@ private fun trailPath(
 }
 
 /** Squares that grow fainter towards [height]. */
-private fun DrawScope.drawGrid(color: Color, height: Float) {
+internal fun DrawScope.drawTunerGrid(color: Color, height: Float) {
     val cell = 24.dp.toPx()
     val fade = Brush.verticalGradient(
         0f to color.copy(alpha = 0.55f),
