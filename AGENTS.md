@@ -8,10 +8,11 @@ chord library, which also checks how you play a chord.
   synthesizes tuner/chord tones and metronome clicks (`Metronome.kt`).
 - `chords/` turns those samples into timed chords.
   It also has the finger shapes of the chord library, transpose/capo helpers (`ChordTranspose.kt`),
+  A–B section loop state (`SongLoop.kt`), cached recent songs (`RecentSong.kt`),
   chord-progression drills (`ChordTrainer.kt`), and `NoteDetector`, which finds the notes of a strum
   by comparing spectra, without a model.
-- `SongViewModel` connects the two to playback (with speed and capo state), and `SongScreen` draws
-  the result with a live fretboard diagram and next-chord preview.
+- `SongViewModel` connects the two to playback (with speed, capo, A–B loop, and cached recent songs),
+  and `SongScreen` draws the result with a live fretboard diagram and next-chord preview.
 - `ToolsScreen` is the menu of tools: `ChordLibraryScreen` (sliders of `ChordPicker.kt` above the
   finger diagram of `ChordLayout.kt`), `ChordTrainerScreen` (hands-free progression drills), and
   `MetronomeScreen` (sample-accurate click track with tap tempo and time signatures).

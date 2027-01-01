@@ -42,13 +42,16 @@ class SampleChordDetector : ChordDetector {
     }
 }
 
+/** Whether `assets/chord_model/` contains a trained `model.onnx` file. */
+fun hasChordModel(context: Context): Boolean =
+    "model.onnx" in context.assets.list(MODEL_FOLDER).orEmpty()
+
 /**
  * Uses the model in `assets/chord_model/`, or sample chords when that folder has no model. A
  * model that is there but broken is an error, so that it cannot be mistaken for the sample.
  */
 fun createChordDetector(context: Context): ChordDetector {
-    val files = context.assets.list(MODEL_FOLDER).orEmpty()
-    if ("model.onnx" !in files) return SampleChordDetector()
+    if (!hasChordModel(context)) return SampleChordDetector()
     fun read(name: String) = context.assets.open("$MODEL_FOLDER/$name").use { it.readBytes() }
     return OnnxChordDetector(read("model.onnx"), ModelConfig.parse(read("config.json").decodeToString()))
 }

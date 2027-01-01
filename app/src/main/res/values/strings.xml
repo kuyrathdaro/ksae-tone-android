@@ -100,6 +100,14 @@
     <string name="song_capo_lower">Lower capo fret</string>
     <string name="song_capo_raise">Raise capo fret</string>
     <string name="song_capo_try">Try capo %1$d</string>
+    <string name="song_loop_off">Loop A–B</string>
+    <string name="song_loop_set_b">A %1$s · Set B</string>
+    <string name="song_loop_range">A–B %1$s–%2$s</string>
+    <string name="song_loop_clear">Clear loop</string>
+    <string name="song_recent_heading">Recent songs</string>
+    <string name="song_recent_button">Recent</string>
+    <string name="song_recent_remove">Remove %1$s from recent songs</string>
+    <string name="song_recent_sample">Sample</string>
     <string name="metronome">Metronome</string>
     <string name="metronome_help">Keep steady time with clicks, tap tempo and time signatures</string>
     <string name="metronome_bpm">BPM</string>

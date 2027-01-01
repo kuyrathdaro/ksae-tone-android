@@ -2,6 +2,8 @@ package com.ksaetone.app
 
 import android.text.format.DateUtils
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -18,14 +20,18 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.itemsIndexed
 import androidx.compose.foundation.lazy.grid.rememberLazyGridState
+import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
+import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
@@ -33,6 +39,7 @@ import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Slider
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.derivedStateOf
@@ -43,10 +50,16 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.keepScreenOn
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
@@ -61,6 +74,8 @@ import com.ksaetone.app.chords.FRETBOARD_RATIO
 import com.ksaetone.app.chords.Fretboard
 import com.ksaetone.app.chords.MAX_CAPO
 import com.ksaetone.app.chords.NO_CHORD
+import com.ksaetone.app.chords.RecentSong
+import com.ksaetone.app.chords.SongLoop
 import com.ksaetone.app.chords.Spelling
 import com.ksaetone.app.chords.chordForCapo
 import com.ksaetone.app.chords.indexAt
@@ -80,6 +95,9 @@ fun SongScreen(
     isPlaying: Boolean,
     speed: Float,
     capo: Int,
+    loop: SongLoop,
+    recentSongs: List<RecentSong>,
+    currentUri: String?,
     spelling: Spelling,
     position: () -> Double,
     onChooseSong: () -> Unit,
@@ -87,9 +105,14 @@ fun SongScreen(
     onSeek: (Double) -> Unit,
     onSpeedChange: (Float) -> Unit,
     onCapoChange: (Int) -> Unit,
+    onToggleLoop: () -> Unit,
+    onClearLoop: () -> Unit,
+    onOpenRecent: (RecentSong) -> Unit,
+    onRemoveRecent: (String) -> Unit,
     onSettingsClick: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
+    var showRecentsDialog by remember { mutableStateOf(false) }
     val rootModifier = if (isPlaying) modifier.keepScreenOn() else modifier
     Column(
         modifier = rootModifier.fillMaxSize().padding(start = 16.dp, end = 16.dp, bottom = 16.dp),
@@ -102,7 +125,17 @@ fun SongScreen(
             Modifier.align(Alignment.End).padding(top = 8.dp).offset(x = 12.dp),
         )
         when (state) {
-            SongState.Empty -> Message(stringResource(R.string.intro), Modifier.weight(1f))
+            SongState.Empty -> if (recentSongs.isEmpty()) {
+                Message(stringResource(R.string.intro), Modifier.weight(1f))
+            } else {
+                RecentSongsSection(
+                    songs = recentSongs,
+                    currentUri = null,
+                    onOpen = onOpenRecent,
+                    onRemove = onRemoveRecent,
+                    modifier = Modifier.weight(1f),
+                )
+            }
 
             is SongState.Analyzing -> {
                 Message(stringResource(R.string.analyzing, state.title), Modifier.weight(1f))
@@ -117,16 +150,48 @@ fun SongScreen(
                 isPlaying = isPlaying,
                 speed = speed,
                 capo = capo,
+                loop = loop,
                 spelling = spelling,
                 position = position,
                 onTogglePlay = onTogglePlay,
                 onSeek = onSeek,
                 onSpeedChange = onSpeedChange,
                 onCapoChange = onCapoChange,
+                onToggleLoop = onToggleLoop,
+                onClearLoop = onClearLoop,
                 modifier = Modifier.weight(1f),
             )
         }
-        OutlinedButton(onClick = onChooseSong) { Text(stringResource(R.string.choose_song)) }
+        val showRecentButton = state !is SongState.Empty &&
+            ((state is SongState.Failed && recentSongs.isNotEmpty()) || recentSongs.size > 1)
+        if (showRecentButton) {
+            Row(
+                horizontalArrangement = Arrangement.spacedBy(12.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                OutlinedButton(onClick = { showRecentsDialog = true }) {
+                    Text(stringResource(R.string.song_recent_button))
+                }
+                OutlinedButton(onClick = onChooseSong) {
+                    Text(stringResource(R.string.choose_song))
+                }
+            }
+        } else {
+            OutlinedButton(onClick = onChooseSong) { Text(stringResource(R.string.choose_song)) }
+        }
+    }
+
+    if (showRecentsDialog && recentSongs.isNotEmpty()) {
+        RecentSongsDialog(
+            songs = recentSongs,
+            currentUri = currentUri,
+            onOpen = { song ->
+                showRecentsDialog = false
+                onOpenRecent(song)
+            },
+            onRemove = onRemoveRecent,
+            onDismiss = { showRecentsDialog = false },
+        )
     }
 }
 
@@ -143,12 +208,15 @@ private fun Song(
     isPlaying: Boolean,
     speed: Float,
     capo: Int,
+    loop: SongLoop,
     spelling: Spelling,
     position: () -> Double,
     onTogglePlay: () -> Unit,
     onSeek: (Double) -> Unit,
     onSpeedChange: (Float) -> Unit,
     onCapoChange: (Int) -> Unit,
+    onToggleLoop: () -> Unit,
+    onClearLoop: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     var seconds by remember(song) { mutableDoubleStateOf(position()) }
@@ -182,15 +250,20 @@ private fun Song(
     val nextLabel = song.chords.getOrNull(nextIndex)?.chord
 
     val slider = @Composable {
-        PlaybackSlider(
-            value = { (dragged ?: seconds.toFloat()).coerceIn(0f, duration) },
-            duration = duration,
-            onValueChange = { dragged = it },
-            onValueChangeFinished = {
-                dragged?.let { seek(it.toDouble()) }
-                dragged = null
-            },
-        )
+        Column(Modifier.fillMaxWidth()) {
+            PlaybackSlider(
+                value = { (dragged ?: seconds.toFloat()).coerceIn(0f, duration) },
+                duration = duration,
+                onValueChange = { dragged = it },
+                onValueChangeFinished = {
+                    dragged?.let { seek(it.toDouble()) }
+                    dragged = null
+                },
+            )
+            if (loop.startSeconds != null && duration > 0f) {
+                LoopTimelineBar(loop = loop, duration = duration)
+            }
+        }
     }
     val playbackRow = @Composable {
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
@@ -225,17 +298,27 @@ private fun Song(
                         spelling = spelling,
                         diagramHeight = 104.dp,
                     )
-                    PracticeControls(speed, capo, suggestedCapo, onSpeedChange, onCapoChange)
+                    PracticeControls(
+                        speed = speed,
+                        capo = capo,
+                        suggestedCapo = suggestedCapo,
+                        loop = loop,
+                        onSpeedChange = onSpeedChange,
+                        onCapoChange = onCapoChange,
+                        onToggleLoop = onToggleLoop,
+                        onClearLoop = onClearLoop,
+                    )
                     slider()
                     playbackRow()
                 }
                 ChordGrid(
-                    song.chords,
-                    current,
-                    capo,
-                    spelling,
-                    seek,
-                    Modifier.weight(1f).fillMaxHeight(),
+                    chords = song.chords,
+                    current = current,
+                    capo = capo,
+                    loop = loop,
+                    spelling = spelling,
+                    onSeek = seek,
+                    modifier = Modifier.weight(1f).fillMaxHeight(),
                 )
             }
         } else {
@@ -260,9 +343,18 @@ private fun Song(
                     spelling = spelling,
                     diagramHeight = if (isShort) 96.dp else 116.dp,
                 )
-                PracticeControls(speed, capo, suggestedCapo, onSpeedChange, onCapoChange)
+                PracticeControls(
+                    speed = speed,
+                    capo = capo,
+                    suggestedCapo = suggestedCapo,
+                    loop = loop,
+                    onSpeedChange = onSpeedChange,
+                    onCapoChange = onCapoChange,
+                    onToggleLoop = onToggleLoop,
+                    onClearLoop = onClearLoop,
+                )
                 val gridModifier = if (isShort) Modifier.height(156.dp) else Modifier.weight(1f)
-                ChordGrid(song.chords, current, capo, spelling, seek, gridModifier)
+                ChordGrid(song.chords, current, capo, loop, spelling, seek, gridModifier)
                 slider()
                 playbackRow()
             }
@@ -345,8 +437,11 @@ private fun PracticeControls(
     speed: Float,
     capo: Int,
     suggestedCapo: Int,
+    loop: SongLoop,
     onSpeedChange: (Float) -> Unit,
     onCapoChange: (Int) -> Unit,
+    onToggleLoop: () -> Unit,
+    onClearLoop: () -> Unit,
 ) {
     val colors = MaterialTheme.colorScheme
     val speedText = formatSpeed(speed)
@@ -378,6 +473,7 @@ private fun PracticeControls(
             }
         }
         CapoStepper(capo, onCapoChange)
+        LoopControl(loop, onToggleLoop, onClearLoop)
         if (suggestedCapo > 0 && capo != suggestedCapo) {
             Surface(
                 onClick = { onCapoChange(suggestedCapo) },
@@ -398,6 +494,123 @@ private fun PracticeControls(
                 }
             }
         }
+    }
+}
+
+@Composable
+private fun LoopControl(loop: SongLoop, onToggleLoop: () -> Unit, onClearLoop: () -> Unit) {
+    val colors = MaterialTheme.colorScheme
+    val start = loop.startSeconds
+    val end = loop.endSeconds
+    when {
+        start == null -> Surface(
+            onClick = onToggleLoop,
+            shape = CircleShape,
+            color = colors.surfaceVariant,
+            contentColor = colors.onSurface,
+        ) {
+            Box(
+                Modifier.heightIn(min = 40.dp).padding(horizontal = 14.dp),
+                contentAlignment = Alignment.Center,
+            ) {
+                Text(
+                    stringResource(R.string.song_loop_off),
+                    style = MaterialTheme.typography.labelLarge,
+                    maxLines = 1,
+                )
+            }
+        }
+
+        end == null -> Surface(
+            shape = CircleShape,
+            border = BorderStroke(1.dp, colors.primary),
+            color = colors.surface,
+            contentColor = colors.onSurface,
+        ) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Box(
+                    Modifier
+                        .heightIn(min = 40.dp)
+                        .clip(CircleShape)
+                        .clickable(role = Role.Button, onClick = onToggleLoop)
+                        .padding(start = 12.dp, end = 4.dp),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Text(
+                        stringResource(R.string.song_loop_set_b, time(start)),
+                        style = MaterialTheme.typography.labelLarge,
+                        maxLines = 1,
+                    )
+                }
+                IconButton(onClick = onClearLoop, modifier = Modifier.size(40.dp)) {
+                    Icon(
+                        painterResource(R.drawable.ic_clear),
+                        stringResource(R.string.song_loop_clear),
+                        Modifier.size(18.dp),
+                    )
+                }
+            }
+        }
+
+        else -> Surface(
+            shape = CircleShape,
+            color = colors.primaryContainer,
+            contentColor = colors.onSurface,
+        ) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Box(
+                    Modifier
+                        .heightIn(min = 40.dp)
+                        .clip(CircleShape)
+                        .clickable(role = Role.Button, onClick = onToggleLoop)
+                        .padding(start = 12.dp, end = 4.dp),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Text(
+                        stringResource(R.string.song_loop_range, time(start), time(end)),
+                        style = MaterialTheme.typography.labelLarge,
+                        maxLines = 1,
+                    )
+                }
+                IconButton(onClick = onClearLoop, modifier = Modifier.size(40.dp)) {
+                    Icon(
+                        painterResource(R.drawable.ic_clear),
+                        stringResource(R.string.song_loop_clear),
+                        Modifier.size(18.dp),
+                    )
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun LoopTimelineBar(loop: SongLoop, duration: Float) {
+    val start = loop.startSeconds ?: return
+    val end = loop.endSeconds
+    val colors = MaterialTheme.colorScheme
+    Canvas(Modifier.fillMaxWidth().height(10.dp).padding(horizontal = 10.dp)) {
+        val cy = size.height / 2f
+        drawLine(
+            color = colors.outlineVariant,
+            start = Offset(0f, cy),
+            end = Offset(size.width, cy),
+            strokeWidth = 2.dp.toPx(),
+            cap = StrokeCap.Round,
+        )
+        val startX = (start.toFloat() / duration).coerceIn(0f, 1f) * size.width
+        if (end != null && loop.isActive) {
+            val endX = (end.toFloat() / duration).coerceIn(0f, 1f) * size.width
+            drawLine(
+                color = colors.primary,
+                start = Offset(startX, cy),
+                end = Offset(endX, cy),
+                strokeWidth = 3.dp.toPx(),
+                cap = StrokeCap.Round,
+            )
+            drawCircle(color = colors.primary, radius = 4.dp.toPx(), center = Offset(endX, cy))
+        }
+        drawCircle(color = colors.primary, radius = 4.dp.toPx(), center = Offset(startX, cy))
     }
 }
 
@@ -479,10 +692,136 @@ private fun SampleNotice() {
 }
 
 @Composable
+private fun RecentSongsSection(
+    songs: List<RecentSong>,
+    currentUri: String?,
+    onOpen: (RecentSong) -> Unit,
+    onRemove: (String) -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val colors = MaterialTheme.colorScheme
+    Column(modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        Text(
+            stringResource(R.string.intro),
+            Modifier.fillMaxWidth(),
+            color = colors.onSurfaceVariant,
+            style = MaterialTheme.typography.bodyMedium,
+            textAlign = TextAlign.Center,
+        )
+        Text(
+            stringResource(R.string.song_recent_heading),
+            Modifier.semantics { heading() },
+            style = MaterialTheme.typography.titleMedium,
+        )
+        LazyColumn(
+            Modifier.weight(1f).fillMaxWidth(),
+            verticalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            items(songs, key = { it.uri }) { song ->
+                RecentSongRow(
+                    song = song,
+                    isCurrent = song.uri == currentUri,
+                    onOpen = onOpen,
+                    onRemove = onRemove,
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun RecentSongsDialog(
+    songs: List<RecentSong>,
+    currentUri: String?,
+    onOpen: (RecentSong) -> Unit,
+    onRemove: (String) -> Unit,
+    onDismiss: () -> Unit,
+) {
+    val colors = MaterialTheme.colorScheme
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        confirmButton = {
+            TextButton(onClick = onDismiss) { Text(stringResource(R.string.tuner_done)) }
+        },
+        title = { Text(stringResource(R.string.song_recent_heading)) },
+        text = {
+            LazyColumn(
+                Modifier.fillMaxWidth().heightIn(max = 360.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                items(songs, key = { it.uri }) { song ->
+                    RecentSongRow(
+                        song = song,
+                        isCurrent = song.uri == currentUri,
+                        onOpen = onOpen,
+                        onRemove = onRemove,
+                    )
+                }
+            }
+        },
+        containerColor = colors.surfaceContainer,
+    )
+}
+
+@Composable
+private fun RecentSongRow(
+    song: RecentSong,
+    isCurrent: Boolean,
+    onOpen: (RecentSong) -> Unit,
+    onRemove: (String) -> Unit,
+) {
+    val colors = MaterialTheme.colorScheme
+    val details = buildList {
+        add(time(song.seconds))
+        if (song.capo > 0) add(stringResource(R.string.song_capo_fret, song.capo))
+        if (abs(song.speed - 1f) > 0.01f) {
+            add(stringResource(R.string.song_speed_value, formatSpeed(song.speed)))
+        }
+        if (song.isSample) add(stringResource(R.string.song_recent_sample))
+    }.joinToString(" · ")
+    Surface(
+        selected = isCurrent,
+        onClick = { onOpen(song) },
+        shape = MaterialTheme.shapes.medium,
+        color = if (isCurrent) colors.primaryContainer else colors.surfaceVariant,
+        contentColor = colors.onSurface,
+        modifier = Modifier.fillMaxWidth(),
+    ) {
+        Row(
+            Modifier.padding(start = 14.dp, top = 8.dp, end = 4.dp, bottom = 8.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                Text(
+                    song.title,
+                    style = MaterialTheme.typography.titleMedium,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+                Text(
+                    details,
+                    color = if (isCurrent) colors.onPrimaryContainer else colors.onSurfaceVariant,
+                    style = MaterialTheme.typography.bodySmall,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }
+            IconButton(onClick = { onRemove(song.uri) }) {
+                Icon(
+                    painterResource(R.drawable.ic_clear),
+                    stringResource(R.string.song_recent_remove, song.title),
+                )
+            }
+        }
+    }
+}
+
+@Composable
 private fun ChordGrid(
     chords: List<ChordSegment>,
     current: Int,
     capo: Int,
+    loop: SongLoop,
     spelling: Spelling,
     onSeek: (Double) -> Unit,
     modifier: Modifier = Modifier,
@@ -495,6 +834,7 @@ private fun ChordGrid(
         }
         if (current >= 0 && inner.none { it.index == current }) grid.animateScrollToItem(current)
     }
+    val loopBorder = BorderStroke(1.5.dp, MaterialTheme.colorScheme.primary)
     LazyVerticalGrid(
         columns = GridCells.Adaptive(76.dp),
         state = grid,
@@ -503,6 +843,12 @@ private fun ChordGrid(
         verticalArrangement = Arrangement.spacedBy(8.dp),
     ) {
         itemsIndexed(chords, key = { index, _ -> index }) { index, segment ->
+            val pointA = loop.startSeconds
+            val inLoop = loop.containsSegment(segment)
+            val hasPendingA = !loop.isActive &&
+                pointA != null &&
+                pointA >= segment.startSeconds &&
+                pointA < segment.endSeconds
             Surface(
                 selected = index == current,
                 onClick = { onSeek(segment.startSeconds) },
@@ -510,6 +856,7 @@ private fun ChordGrid(
                 color = with(MaterialTheme.colorScheme) {
                     if (index == current) primaryContainer else surfaceVariant
                 },
+                border = if (inLoop || hasPendingA) loopBorder else null,
                 contentColor = MaterialTheme.colorScheme.onSurface,
                 modifier = Modifier.height(64.dp),
             ) {
@@ -555,19 +902,33 @@ private fun time(seconds: Double): String = DateUtils.formatElapsedTime(seconds.
 @Preview(showBackground = true)
 @Composable
 private fun SongScreenPreview() {
+    val chords = listOf("C", "G", "Am", NO_CHORD).mapIndexed { i, chord ->
+        ChordSegment(i * 2.0, i * 2.0 + 2, chord)
+    }
     KsaeToneTheme {
         SongScreen(
             state = SongState.Ready(
                 title = "Preview song",
                 seconds = 8.0,
-                chords = listOf("C", "G", "Am", NO_CHORD).mapIndexed { i, chord ->
-                    ChordSegment(i * 2.0, i * 2.0 + 2, chord)
-                },
+                chords = chords,
                 isSample = true,
             ),
             isPlaying = false,
             speed = 0.85f,
             capo = 0,
+            loop = SongLoop(startSeconds = 2.0, endSeconds = 6.0),
+            recentSongs = listOf(
+                RecentSong(
+                    uri = "content://preview/song",
+                    title = "Preview song",
+                    seconds = 8.0,
+                    chords = chords,
+                    isSample = true,
+                    capo = 2,
+                    speed = 0.85f,
+                ),
+            ),
+            currentUri = "content://preview/song",
             spelling = Spelling.Sharps,
             position = { 2.5 },
             onChooseSong = {},
@@ -575,6 +936,10 @@ private fun SongScreenPreview() {
             onSeek = {},
             onSpeedChange = {},
             onCapoChange = {},
+            onToggleLoop = {},
+            onClearLoop = {},
+            onOpenRecent = {},
+            onRemoveRecent = {},
             onSettingsClick = {},
         )
     }
