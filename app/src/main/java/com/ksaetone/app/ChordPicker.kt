@@ -2,6 +2,7 @@ package com.ksaetone.app
 
 import androidx.activity.compose.BackHandler
 import androidx.annotation.StringRes
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -11,6 +12,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardActions
@@ -26,20 +28,26 @@ import androidx.compose.material3.SegmentedButtonDefaults
 import androidx.compose.material3.SingleChoiceSegmentedButtonRow
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.liveRegion
@@ -51,7 +59,7 @@ import androidx.compose.ui.unit.dp
 import com.ksaetone.app.chords.ChordKind
 import com.ksaetone.app.chords.ChordLevel
 import com.ksaetone.app.chords.GuitarChord
-import com.ksaetone.app.chords.NOTE_NAMES
+import com.ksaetone.app.chords.Spelling
 import com.ksaetone.app.chords.couldBeChord
 import com.ksaetone.app.chords.findChord
 import com.ksaetone.app.ui.theme.InTuneGreen
@@ -68,6 +76,8 @@ internal fun ChordPicker(
     onChordChange: (GuitarChord) -> Unit,
     level: ChordLevel,
     onLevelChange: (ChordLevel) -> Unit,
+    spelling: Spelling,
+    onSpellingChange: (Spelling) -> Unit,
     onBack: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
@@ -75,6 +85,7 @@ internal fun ChordPicker(
     BackHandler(enabled = isFiltering) { isFiltering = false }
     Column(modifier, horizontalAlignment = Alignment.CenterHorizontally) {
         PageHeader(title, onBack) {
+            SpellingSwitch(spelling, onSpellingChange)
             FilterButton(isFiltering, level) { isFiltering = !isFiltering }
         }
         if (isFiltering) {
@@ -85,7 +96,7 @@ internal fun ChordPicker(
             )
             LevelRow(level, onLevelChange)
         }
-        ChordWheels(chord, onChordChange, level)
+        ChordWheels(chord, onChordChange, level, spelling)
     }
 }
 
@@ -95,6 +106,7 @@ private fun ChordWheels(
     chord: GuitarChord,
     onChordChange: (GuitarChord) -> Unit,
     level: ChordLevel,
+    spelling: Spelling,
 ) {
     // Sliding from D minor past C to E should end at E minor, also where C minor is not offered.
     var wantedKind by rememberSaveable { mutableStateOf(chord.kind) }
@@ -106,16 +118,19 @@ private fun ChordWheels(
     val kindLabels = kinds.map { kindLabel(it) }
     Column {
         HorizontalDivider()
-        Wheel(
-            roots.map { NOTE_NAMES[it] },
-            NOTE_NAMES[chord.root],
-            onSelect = {
-                val root = NOTE_NAMES.indexOf(it)
-                reached = level.nearest(GuitarChord(root, wantedKind))
-                onChordChange(reached)
-            },
-            itemWidth = 72.dp,
-        )
+        // The new names stand where the old ones were, so there is nothing to slide to.
+        key(spelling) {
+            val names = roots.map { spelling.nameOf(it) }
+            Wheel(
+                names,
+                spelling.nameOf(chord.root),
+                onSelect = {
+                    reached = level.nearest(GuitarChord(roots[names.indexOf(it)], wantedKind))
+                    onChordChange(reached)
+                },
+                itemWidth = 72.dp,
+            )
+        }
         HorizontalDivider()
         Wheel(
             kindLabels,
@@ -147,6 +162,43 @@ internal fun PageHeader(title: String, onBack: () -> Unit, end: @Composable () -
             style = MaterialTheme.typography.titleLarge,
         )
         end()
+    }
+}
+
+/** Shows the sign that notes are written with now in front of the other one. */
+@Composable
+private fun SpellingSwitch(spelling: Spelling, onChange: (Spelling) -> Unit) {
+    val description = stringResource(R.string.chords_flats)
+    val colors = MaterialTheme.colorScheme
+    Row(
+        Modifier
+            .minimumInteractiveComponentSize()
+            .clip(CircleShape)
+            .toggleable(spelling == Spelling.Flats, role = Role.Switch) {
+                onChange(if (it) Spelling.Flats else Spelling.Sharps)
+            }
+            .clearAndSetSemantics { contentDescription = description }
+            .background(colors.surfaceVariant)
+            .padding(3.dp),
+    ) {
+        for (choice in Spelling.entries) {
+            val isPicked = choice == spelling
+            Box(
+                Modifier
+                    .size(26.dp)
+                    .background(if (isPicked) colors.primary else Color.Transparent, CircleShape),
+                contentAlignment = Alignment.Center,
+            ) {
+                Icon(
+                    painterResource(
+                        if (choice == Spelling.Sharps) R.drawable.ic_sharp else R.drawable.ic_flat
+                    ),
+                    contentDescription = null,
+                    Modifier.size(18.dp),
+                    tint = if (isPicked) colors.onPrimary else colors.onSurfaceVariant,
+                )
+            }
+        }
     }
 }
 
@@ -279,6 +331,3 @@ private fun kindLabel(kind: ChordKind): String = when (kind) {
     ChordKind.Minor -> stringResource(R.string.chords_minor)
     else -> kind.suffix
 }
-
-internal fun noteNames(notes: Collection<Int>): String =
-    notes.joinToString(" ") { NOTE_NAMES[it] }

@@ -68,18 +68,20 @@ class ChordShapesTest {
     @Test
     fun namesChords() {
         val chord = GuitarChord(10, ChordKind.MinorSeventh)
-        assertEquals("A#m7", chord.name)
+        assertEquals("A#m7", Spelling.Sharps.nameOf(chord))
+        assertEquals("Bbm7", Spelling.Flats.nameOf(chord))
     }
 
     @Test
     fun findsChordsByName() {
         for (chord in ALL_CHORDS) {
-            assertEquals(chord, findChord(chord.name))
+            for (spelling in Spelling.entries) {
+                assertEquals(chord, findChord(spelling.nameOf(chord)))
+            }
         }
         val names = mapOf(
             "am" to "Am", "A minor" to "Am", "c major" to "C", "f# min 7" to "F#m7",
-            "Bb" to "A#", "b" to "B", "bb" to "A#", "bm" to "Bm", "Gbm7" to "F#m7",
-            "CM7" to "Cmaj7", "FM" to "F",
+            "Bb" to "A#", "b" to "B", "bb" to "A#", "bm" to "Bm", "CM7" to "Cmaj7", "FM" to "F",
             "G\u266Fm" to "G#m", "E flat major" to "D#", "dsus" to "Dsus4", " G7 " to "G7",
         )
         for ((typed, name) in names) assertEquals(typed, name, findChord(typed)?.name)

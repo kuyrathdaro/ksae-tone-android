@@ -11,6 +11,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.LocalContext
 import androidx.core.content.edit
 import com.ksaetone.app.chords.ChordLevel
+import com.ksaetone.app.chords.Spelling
 import com.ksaetone.app.tuner.GuitarType
 import com.ksaetone.app.tuner.STANDARD_A4
 
@@ -23,6 +24,9 @@ class GuitarSettings(private val saved: SharedPreferences) {
     private var chordLevelState by mutableStateOf(
         ChordLevel.entries.find { it.name == saved.getString(CHORD_LEVEL, null) }
             ?: ChordLevel.Beginner
+    )
+    private var spellingState by mutableStateOf(
+        Spelling.entries.find { it.name == saved.getString(SPELLING, null) } ?: Spelling.Sharps
     )
     private var chimeState by mutableStateOf(saved.getBoolean(CHIME, true))
 
@@ -50,6 +54,14 @@ class GuitarSettings(private val saved: SharedPreferences) {
             saved.edit { putString(CHORD_LEVEL, value.name) }
         }
 
+    /** How the tools write notes that have two names. */
+    var spelling: Spelling
+        get() = spellingState
+        set(value) {
+            spellingState = value
+            saved.edit { putString(SPELLING, value.name) }
+        }
+
     /** Whether the tuner plays a sound when a string is in tune. */
     var hasChime: Boolean
         get() = chimeState
@@ -62,6 +74,7 @@ class GuitarSettings(private val saved: SharedPreferences) {
         const val TYPE = "guitar"
         const val A4 = "a4"
         const val CHORD_LEVEL = "chord_level"
+        const val SPELLING = "spelling"
         const val CHIME = "chime"
     }
 }

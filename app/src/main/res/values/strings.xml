@@ -28,6 +28,7 @@
     <string name="chords_place">%1$s · shape %2$d of %3$d</string>
     <string name="chords_library">Chord Library</string>
     <string name="chords_library_help">See where your fingers go, and check how you play</string>
+    <string name="chords_flats">Write notes with flats</string>
     <string name="chords_filter">Search and levels</string>
     <string name="chords_filter_hides">Search and levels. Some chords are hidden.</string>
     <string name="chords_close_filter">Close search and levels</string>

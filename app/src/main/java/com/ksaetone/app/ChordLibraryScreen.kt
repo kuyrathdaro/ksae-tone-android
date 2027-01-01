@@ -45,8 +45,8 @@ import com.ksaetone.app.audio.playStrum
 import com.ksaetone.app.chords.ChordCheck
 import com.ksaetone.app.chords.ChordShape
 import com.ksaetone.app.chords.GuitarChord
-import com.ksaetone.app.chords.NOTE_NAMES
 import com.ksaetone.app.chords.NoteDetector
+import com.ksaetone.app.chords.Spelling
 import com.ksaetone.app.chords.StrumListener
 import com.ksaetone.app.chords.checkChord
 import com.ksaetone.app.chords.shapes
@@ -111,7 +111,7 @@ fun ChordLibraryScreen(
                         // The result takes the place of the sliders, so the chord stays the same.
                         PageHeader(stringResource(R.string.chords_library), onBack = stop)
                         Text(
-                            chord.name,
+                            settings.spelling.nameOf(chord),
                             fontWeight = FontWeight.Bold,
                             style = MaterialTheme.typography.headlineMedium,
                         )
@@ -125,6 +125,8 @@ fun ChordLibraryScreen(
                                 settings.chordLevel = it
                                 onChordChange(it.nearest(chord))
                             },
+                            settings.spelling,
+                            onSpellingChange = { settings.spelling = it },
                             onBack,
                         )
                     }
@@ -139,7 +141,7 @@ fun ChordLibraryScreen(
                     horizontalAlignment = Alignment.CenterHorizontally,
                 ) {
                     if (isListening) {
-                        CheckResult(chord, pages.current, check)
+                        CheckResult(chord, pages.current, check, settings.spelling)
                         StopButton(microphone?.access == MicrophoneAccess.Granted, stop)
                     } else {
                         ChordButtons(
@@ -215,7 +217,12 @@ private fun StopButton(isOn: Boolean, onClick: () -> Unit) {
 }
 
 @Composable
-private fun CheckResult(chord: GuitarChord, shape: ChordShape, check: ChordCheck?) {
+private fun CheckResult(
+    chord: GuitarChord,
+    shape: ChordShape,
+    check: ChordCheck?,
+    spelling: Spelling,
+) {
     Column(
         Modifier.semantics { liveRegion = LiveRegionMode.Polite },
         verticalArrangement = Arrangement.spacedBy(8.dp),
@@ -224,20 +231,23 @@ private fun CheckResult(chord: GuitarChord, shape: ChordShape, check: ChordCheck
         Text(
             when {
                 check == null -> stringResource(R.string.chords_strum)
-                check.isRight -> stringResource(R.string.chords_right, chord.name)
-                else -> stringResource(R.string.chords_wrong, chord.name)
+                check.isRight -> stringResource(R.string.chords_right, spelling.nameOf(chord))
+                else -> stringResource(R.string.chords_wrong, spelling.nameOf(chord))
             },
             color = if (check?.isRight == false) OffTuneRed else Color.Unspecified,
             style = MaterialTheme.typography.titleLarge,
             textAlign = TextAlign.Center,
         )
-        if (check != null) HeardNotes(chord, check)
+        if (check != null) HeardNotes(chord, check, spelling)
         Text(
             when {
                 check == null -> stringResource(R.string.chords_strum_help)
                 check.isRight -> stringResource(R.string.chords_strum_again)
-                check.missing.isNotEmpty() -> missingHint(check, shape)
-                else -> stringResource(R.string.chords_extra_hint, noteNames(check.extra))
+                check.missing.isNotEmpty() -> missingHint(check, shape, spelling)
+                else -> stringResource(
+                    R.string.chords_extra_hint,
+                    check.extra.joinToString(" ") { spelling.nameOf(it) },
+                )
             },
             style = MaterialTheme.typography.bodyMedium,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -248,14 +258,14 @@ private fun CheckResult(chord: GuitarChord, shape: ChordShape, check: ChordCheck
 
 /** Every note of the shape in green or red, and then the ones that do not belong to the chord. */
 @Composable
-private fun HeardNotes(chord: GuitarChord, check: ChordCheck) {
+private fun HeardNotes(chord: GuitarChord, check: ChordCheck, spelling: Spelling) {
     val played = check.shape.notes().filterNotNull().map { it % 12 }
     FlowRow(
         horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally),
         verticalArrangement = Arrangement.spacedBy(8.dp),
     ) {
         for (note in chord.notes.filter { it in played }) {
-            val name = NOTE_NAMES[note]
+            val name = spelling.nameOf(note)
             if (note in check.missing) {
                 NoteLabel(stringResource(R.string.chords_note_missing, name), OffTuneRed, Ink)
             } else {
@@ -264,7 +274,7 @@ private fun HeardNotes(chord: GuitarChord, check: ChordCheck) {
             }
         }
         for (note in check.extra.sorted()) {
-            val label = stringResource(R.string.chords_note_extra, NOTE_NAMES[note])
+            val label = stringResource(R.string.chords_note_extra, spelling.nameOf(note))
             NoteLabel(label, MaterialTheme.colorScheme.surfaceVariant, OffTuneRed)
         }
     }
@@ -282,13 +292,13 @@ private fun NoteLabel(text: String, color: Color, contentColor: Color) {
 }
 
 @Composable
-private fun missingHint(check: ChordCheck, shape: ChordShape): String {
+private fun missingHint(check: ChordCheck, shape: ChordShape, spelling: Spelling): String {
     val strings = shape.notes().mapIndexedNotNull { index, note ->
         (ChordShape.STRING_COUNT - index).takeIf { note != null && note % 12 in check.missing }
     }
     return stringResource(
         R.string.chords_missing_hint,
-        noteNames(check.missing),
+        check.missing.joinToString(" ") { spelling.nameOf(it) },
         strings.joinToString(),
     )
 }

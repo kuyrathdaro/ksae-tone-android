@@ -3,7 +3,18 @@ package com.ksaetone.app.chords
 /** The names of the twelve notes from C up, spelled as the chord model spells them. */
 val NOTE_NAMES = listOf("C", "C#", "D", "D#", "E", "F", "F#", "G", "G#", "A", "A#", "B")
 
-private val FLAT_NAMES = mapOf("C#" to "Db", "D#" to "Eb", "F#" to "Gb", "G#" to "Ab", "A#" to "Bb")
+private val FLAT_NAMES = listOf("C", "Db", "D", "Eb", "E", "F", "Gb", "G", "Ab", "A", "Bb", "B")
+
+/** How to write the five notes that have two names. */
+enum class Spelling(private val names: List<String>) {
+    Sharps(NOTE_NAMES),
+    Flats(FLAT_NAMES);
+
+    /** The name of a [note] in semitones above C. */
+    fun nameOf(note: Int): String = names[note]
+
+    fun nameOf(chord: GuitarChord): String = names[chord.root] + chord.kind.suffix
+}
 
 /** A kind of chord, the basic ones first. [intervals] are its notes in semitones above the root. */
 enum class ChordKind(val suffix: String, val intervals: List<Int>) {
@@ -18,7 +29,8 @@ enum class ChordKind(val suffix: String, val intervals: List<Int>) {
 
 /** A chord on [root], counted in semitones above C. */
 data class GuitarChord(val root: Int, val kind: ChordKind) {
-    val name: String get() = NOTE_NAMES[root] + kind.suffix
+    /** The name as the chord model spells it. */
+    val name: String get() = Spelling.Sharps.nameOf(this)
 
     /** The notes as semitones above C, root first. */
     val notes: List<Int> get() = kind.intervals.map { (root + it) % 12 }
@@ -41,8 +53,7 @@ private val KIND_SPELLINGS = mapOf(
 
 private val SPELLINGS: Map<String, GuitarChord> = buildMap {
     for (chord in ALL_CHORDS) {
-        val sharp = NOTE_NAMES[chord.root]
-        for (root in listOfNotNull(sharp, FLAT_NAMES[sharp])) {
+        for (root in setOf(NOTE_NAMES[chord.root], FLAT_NAMES[chord.root])) {
             for (kind in KIND_SPELLINGS.getValue(chord.kind)) put(root.lowercase() + kind, chord)
         }
     }
