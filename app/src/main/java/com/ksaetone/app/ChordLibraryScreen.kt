@@ -56,7 +56,7 @@ import com.ksaetone.app.ui.theme.OffTuneRed
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.flowOn
-import kotlinx.coroutines.flow.mapNotNull
+import kotlinx.coroutines.flow.transform
 import kotlinx.coroutines.launch
 
 /**
@@ -88,7 +88,7 @@ fun ChordLibraryScreen(
         LaunchedEffect(Unit) { onSound() }
         @SuppressLint("MissingPermission") // rememberMicrophone checks it.
         rememberMicrophone {
-            listen(settings.a4) { notes ->
+            listenForStrums(settings.a4) { notes ->
                 // The shapes name the notes as if the guitar was in standard tuning.
                 val named = DoubleArray(12) { notes[Math.floorMod(it + shift, 12)] }
                 strum = Strum(shown.first, shown.second, named)
@@ -182,12 +182,22 @@ private class Strum(val chord: GuitarChord, val shape: ChordShape, notes: Double
     val check = checkChord(chord, shape, notes)
 }
 
-/** Calls [onStrum] with the notes of each strum until cancelled. */
+/** Calls [onStrum] with the notes of each strum until cancelled, ignoring audio while [isMuted]. */
 @RequiresPermission(Manifest.permission.RECORD_AUDIO)
-private suspend fun listen(a4: Int, onStrum: (DoubleArray) -> Unit) {
+internal suspend fun listenForStrums(
+    a4: Int,
+    isMuted: () -> Boolean = { false },
+    onStrum: (DoubleArray) -> Unit,
+) {
     val listener = StrumListener(MICROPHONE_SAMPLE_RATE, a4)
     microphoneFrames(NoteDetector.FRAME_SIZE, listener.hop)
-        .mapNotNull { listener.add(it) }
+        .transform { frame ->
+            if (isMuted()) {
+                listener.reset()
+            } else {
+                listener.add(frame)?.let { emit(it) }
+            }
+        }
         .flowOn(Dispatchers.Default)
         .collect { onStrum(it) }
 }
@@ -265,7 +275,7 @@ private fun CheckResult(
 
 /** Every note of the shape in green or red, and then the ones that do not belong to the chord. */
 @Composable
-private fun HeardNotes(chord: GuitarChord, check: ChordCheck, spelling: Spelling) {
+internal fun HeardNotes(chord: GuitarChord, check: ChordCheck, spelling: Spelling) {
     val played = check.shape.notes().filterNotNull().map { it % 12 }
     FlowRow(
         horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally),
@@ -299,7 +309,7 @@ private fun NoteLabel(text: String, color: Color, contentColor: Color) {
 }
 
 @Composable
-private fun missingHint(check: ChordCheck, shape: ChordShape, spelling: Spelling): String {
+internal fun missingHint(check: ChordCheck, shape: ChordShape, spelling: Spelling): String {
     val strings = shape.notes().mapIndexedNotNull { index, note ->
         (ChordShape.STRING_COUNT - index).takeIf { note != null && note % 12 in check.missing }
     }

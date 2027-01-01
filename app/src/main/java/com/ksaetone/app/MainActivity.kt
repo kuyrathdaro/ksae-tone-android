@@ -121,10 +121,15 @@ class MainActivity : ComponentActivity() {
             Tab.Song -> SongScreen(
                 state = viewModel.state,
                 isPlaying = viewModel.isPlaying,
+                speed = viewModel.speed,
+                capo = viewModel.capo,
+                spelling = settings.spelling,
                 position = { viewModel.positionSeconds },
                 onChooseSong = onChooseSong,
                 onTogglePlay = viewModel::togglePlay,
                 onSeek = viewModel::seekTo,
+                onSpeedChange = viewModel::setSpeed,
+                onCapoChange = viewModel::setCapo,
                 onSettingsClick = onSettingsClick,
                 modifier = modifier,
             )

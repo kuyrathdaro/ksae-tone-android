@@ -16,7 +16,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.Button
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -33,14 +32,15 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
+import com.ksaetone.app.audio.DEFAULT_BPM
+import com.ksaetone.app.audio.TimeSignature
 import com.ksaetone.app.chords.ChordKind
 import com.ksaetone.app.chords.GuitarChord
-import com.ksaetone.app.chords.shapes
+import com.ksaetone.app.chords.TRAINER_PROGRESSIONS
 import com.ksaetone.app.tuner.SettingsButton
 import com.ksaetone.app.ui.theme.KsaeToneTheme
 
@@ -50,6 +50,8 @@ private enum class Tool(
     @param:DrawableRes val icon: Int,
 ) {
     ChordLibrary(R.string.chords_library, R.string.chords_library_help, R.drawable.ic_chords),
+    ChordTrainer(R.string.trainer_title, R.string.trainer_help, R.drawable.ic_trainer),
+    Metronome(R.string.metronome, R.string.metronome_help, R.drawable.ic_metronome),
 }
 
 /**
@@ -67,9 +69,12 @@ fun ToolsScreen(
     modifier: Modifier = Modifier,
 ) {
     var tool by rememberSaveable { mutableStateOf<Tool?>(null) }
-    // Kept here, so that the library opens with the chord that it was closed with.
+    // Kept here, so each tool opens with the choice it was closed with.
     var root by rememberSaveable { mutableIntStateOf(0) }
     var kind by rememberSaveable { mutableStateOf(ChordKind.Major) }
+    var bpm by rememberSaveable { mutableIntStateOf(DEFAULT_BPM) }
+    var timeSignature by rememberSaveable { mutableStateOf(TimeSignature.FourFour) }
+    var progressionId by rememberSaveable { mutableStateOf(TRAINER_PROGRESSIONS.first().id) }
     val chord = GuitarChord(root, kind)
     val changeChord = { new: GuitarChord ->
         root = new.root
@@ -83,6 +88,26 @@ fun ToolsScreen(
 
         Tool.ChordLibrary -> ChordLibraryScreen(
             settings, chord, changeChord, canAskAgain, onSound, onBack = close, modifier,
+        )
+
+        Tool.ChordTrainer -> ChordTrainerScreen(
+            settings = settings,
+            progressionId = progressionId,
+            onProgressionChange = { progressionId = it },
+            canAskAgain = canAskAgain,
+            onSound = onSound,
+            onBack = close,
+            modifier = modifier,
+        )
+
+        Tool.Metronome -> MetronomeScreen(
+            bpm = bpm,
+            onBpmChange = { bpm = it },
+            timeSignature = timeSignature,
+            onTimeSignatureChange = { timeSignature = it },
+            onSound = onSound,
+            onBack = close,
+            modifier = modifier,
         )
     }
 }
