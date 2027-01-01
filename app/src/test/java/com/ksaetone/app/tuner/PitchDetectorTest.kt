@@ -95,4 +95,27 @@ class PitchDetectorTest {
         val shifted = FloatArray(frame.size) { frame[it] + 0.2f }
         assertEquals(expected, detector.detect(shifted)!!, 0.01)
     }
+
+    @Test
+    fun hearsStringsAtOtherSampleRates() {
+        val frequencies = Tuning.entries.flatMap { tuning ->
+            GuitarString.entries.map { tuning.frequency(it) }
+        }.distinct()
+        for (sampleRate in listOf(22_050, 48_000)) {
+            val rateDetector = PitchDetector(sampleRate)
+            for (frequency in frequencies) {
+                val frame = FloatArray(rateDetector.frameSize) { i ->
+                    val t = i.toDouble() / sampleRate
+                    val sound = (1..12).sumOf { k ->
+                        exp(-t * (1 + k / 2.0)) * sin(2 * PI * k * frequency * t + k * k) / k
+                    }
+                    (0.1 * sound).toFloat()
+                }
+                val heard = rateDetector.detect(frame)
+                assertNotNull("No pitch found for $frequency Hz at $sampleRate Hz", heard)
+                val error = centsBetween(frequency, heard!!)
+                assertTrue("$frequency Hz at $sampleRate Hz was heard as $heard Hz", abs(error) <= 1.0)
+            }
+        }
+    }
 }

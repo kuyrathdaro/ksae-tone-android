@@ -3,7 +3,7 @@ package com.ksaetone.app.chords
 import android.content.Context
 
 /** Finds the chords of a song. */
-interface ChordDetector {
+interface ChordDetector : AutoCloseable {
     /** Rate of the mono audio that [detect] expects. */
     val sampleRate: Int
 
@@ -12,6 +12,8 @@ interface ChordDetector {
 
     /** Takes a whole song. Slow, so call it off the main thread. */
     fun detect(audio: FloatArray): List<ChordSegment>
+
+    override fun close() {}
 }
 
 /**

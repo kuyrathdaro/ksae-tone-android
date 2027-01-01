@@ -24,6 +24,8 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 
 sealed interface SongState {
@@ -45,62 +47,71 @@ class SongViewModel(application: Application) : AndroidViewModel(application) {
         private set
 
     private val decoder = SongDecoder(application)
-    private val detector by lazy { createChordDetector(application) }
+    private val detectorLazy = lazy { createChordDetector(application) }
+    private val detector get() = detectorLazy.value
     private var analysis: Job? = null
+    private val analysisMutex = Mutex()
 
-    private val player = ExoPlayer.Builder(application)
-        .setAudioAttributes(
-            AudioAttributes.Builder()
-                .setUsage(C.USAGE_MEDIA)
-                .setContentType(C.AUDIO_CONTENT_TYPE_MUSIC)
-                .build(),
-            /* handleAudioFocus = */ true,
-        )
-        .setHandleAudioBecomingNoisy(true)
-        .build()
-        .apply {
-            addListener(object : Player.Listener {
-                override fun onIsPlayingChanged(isPlaying: Boolean) {
-                    this@SongViewModel.isPlaying = isPlaying
-                }
+    private val playerLazy = lazy {
+        ExoPlayer.Builder(application)
+            .setAudioAttributes(
+                AudioAttributes.Builder()
+                    .setUsage(C.USAGE_MEDIA)
+                    .setContentType(C.AUDIO_CONTENT_TYPE_MUSIC)
+                    .build(),
+                /* handleAudioFocus = */ true,
+            )
+            .setHandleAudioBecomingNoisy(true)
+            .build()
+            .apply {
+                addListener(object : Player.Listener {
+                    override fun onIsPlayingChanged(isPlaying: Boolean) {
+                        this@SongViewModel.isPlaying = isPlaying
+                    }
 
-                override fun onPlayerError(error: PlaybackException) {
-                    Log.w(TAG, "Could not play the song", error)
-                    analysis?.cancel()
-                    state = SongState.Failed(R.string.error_cannot_read)
-                }
-            })
-        }
+                    override fun onPlayerError(error: PlaybackException) {
+                        Log.w(TAG, "Could not play the song", error)
+                        analysis?.cancel()
+                        state = SongState.Failed(R.string.error_cannot_read)
+                    }
+                })
+            }
+    }
+    private val player get() = playerLazy.value
 
-    val positionSeconds: Double get() = player.currentPosition / 1000.0
+    val positionSeconds: Double
+        get() = if (playerLazy.isInitialized()) player.currentPosition / 1000.0 else 0.0
 
     fun open(uri: Uri) {
         analysis?.cancel()
-        player.stop()
+        if (playerLazy.isInitialized()) player.stop()
         analysis = viewModelScope.launch {
             state = SongState.Analyzing("")
-            state = try {
-                val title = withContext(Dispatchers.IO) { titleOf(uri) }
-                state = SongState.Analyzing(title)
-                val ready = withContext(Dispatchers.Default) {
-                    val audio = decoder.decode(uri, detector.sampleRate)
-                    SongState.Ready(
-                        title = title,
-                        seconds = audio.size.toDouble() / detector.sampleRate,
-                        chords = detector.detect(audio),
-                        isSample = detector.isSample,
-                    )
+            // Serialize analyses so two full-song buffers and ONNX runs never overlap.
+            analysisMutex.withLock {
+                state = try {
+                    val title = withContext(Dispatchers.IO) { titleOf(uri) }
+                    state = SongState.Analyzing(title)
+                    val ready = withContext(Dispatchers.Default) {
+                        val audio = decoder.decode(uri, detector.sampleRate)
+                        SongState.Ready(
+                            title = title,
+                            seconds = audio.size.toDouble() / detector.sampleRate,
+                            chords = detector.detect(audio),
+                            isSample = detector.isSample,
+                        )
+                    }
+                    player.setMediaItem(MediaItem.fromUri(uri))
+                    player.prepare()
+                    ready
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (e: SongTooLongException) {
+                    SongState.Failed(R.string.error_too_long)
+                } catch (e: Exception) {
+                    Log.w(TAG, "Could not analyze the song", e)
+                    SongState.Failed(R.string.error_cannot_read)
                 }
-                player.setMediaItem(MediaItem.fromUri(uri))
-                player.prepare()
-                ready
-            } catch (e: CancellationException) {
-                throw e
-            } catch (e: SongTooLongException) {
-                SongState.Failed(R.string.error_too_long)
-            } catch (e: Exception) {
-                Log.w(TAG, "Could not analyze the song", e)
-                SongState.Failed(R.string.error_cannot_read)
             }
         }
     }
@@ -114,11 +125,16 @@ class SongViewModel(application: Application) : AndroidViewModel(application) {
         }
     }
 
-    fun pause() = player.pause()
+    fun pause() {
+        if (playerLazy.isInitialized()) player.pause()
+    }
 
     fun seekTo(seconds: Double) = player.seekTo((seconds * 1000).toLong())
 
-    override fun onCleared() = player.release()
+    override fun onCleared() {
+        if (playerLazy.isInitialized()) player.release()
+        if (detectorLazy.isInitialized()) detector.close()
+    }
 
     private fun titleOf(uri: Uri): String {
         val name = getApplication<Application>().contentResolver

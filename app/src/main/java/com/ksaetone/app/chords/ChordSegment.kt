@@ -39,5 +39,13 @@ fun segmentsFromFrames(
 }
 
 /** Index of the segment that sounds at [seconds], or -1 when there are none. */
-fun List<ChordSegment>.indexAt(seconds: Double): Int =
-    indexOfLast { it.startSeconds <= seconds }.coerceAtLeast(if (isEmpty()) -1 else 0)
+fun List<ChordSegment>.indexAt(seconds: Double): Int {
+    if (isEmpty()) return -1
+    var low = 0
+    var high = lastIndex
+    while (low < high) {
+        val mid = (low + high + 1) ushr 1
+        if (this[mid].startSeconds <= seconds) low = mid else high = mid - 1
+    }
+    return low
+}

@@ -24,12 +24,12 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableDoubleStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
-import androidx.compose.runtime.withFrameMillis
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
@@ -43,6 +43,7 @@ import com.ksaetone.app.chords.NO_CHORD
 import com.ksaetone.app.chords.indexAt
 import com.ksaetone.app.tuner.SettingsButton
 import com.ksaetone.app.ui.theme.KsaeToneTheme
+import kotlinx.coroutines.delay
 
 @Composable
 fun SongScreen(
@@ -104,15 +105,22 @@ private fun Song(
     LaunchedEffect(song, isPlaying) {
         do {
             seconds = position()
-            withFrameMillis { }
+            if (isPlaying) delay(50L)
         } while (isPlaying)
     }
-    val seek = { target: Double ->
-        onSeek(target)
-        seconds = target
+    val seek = remember(song, onSeek) {
+        { target: Double ->
+            onSeek(target)
+            seconds = target
+        }
     }
-    val shown = dragged?.toDouble() ?: seconds
-    val current = song.chords.indexAt(shown)
+    val current by remember(song) {
+        derivedStateOf { song.chords.indexAt(dragged?.toDouble() ?: seconds) }
+    }
+    val elapsedSeconds by remember(song) {
+        derivedStateOf { (dragged?.toDouble() ?: seconds).toLong() }
+    }
+    val duration = song.seconds.toFloat()
 
     Column(
         modifier = modifier.fillMaxWidth(),
@@ -131,17 +139,17 @@ private fun Song(
             style = MaterialTheme.typography.displayLarge,
         )
         ChordGrid(song.chords, current, seek, Modifier.weight(1f))
-        Slider(
-            value = shown.toFloat().coerceIn(0f, song.seconds.toFloat()),
+        PlaybackSlider(
+            value = { (dragged ?: seconds.toFloat()).coerceIn(0f, duration) },
+            duration = duration,
             onValueChange = { dragged = it },
             onValueChangeFinished = {
                 dragged?.let { seek(it.toDouble()) }
                 dragged = null
             },
-            valueRange = 0f..song.seconds.toFloat(),
         )
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-            Text(time(shown))
+            Text(DateUtils.formatElapsedTime(elapsedSeconds))
             Spacer(Modifier.weight(1f))
             Button(onClick = onTogglePlay) {
                 Text(stringResource(if (isPlaying) R.string.pause else R.string.play))
@@ -150,6 +158,21 @@ private fun Song(
             Text(time(song.seconds))
         }
     }
+}
+
+@Composable
+private fun PlaybackSlider(
+    value: () -> Float,
+    duration: Float,
+    onValueChange: (Float) -> Unit,
+    onValueChangeFinished: () -> Unit,
+) {
+    Slider(
+        value = value(),
+        onValueChange = onValueChange,
+        onValueChangeFinished = onValueChangeFinished,
+        valueRange = 0f..duration,
+    )
 }
 
 @Composable
@@ -186,7 +209,7 @@ private fun ChordGrid(
         horizontalArrangement = Arrangement.spacedBy(8.dp),
         verticalArrangement = Arrangement.spacedBy(8.dp),
     ) {
-        itemsIndexed(chords) { index, segment ->
+        itemsIndexed(chords, key = { index, _ -> index }) { index, segment ->
             Surface(
                 selected = index == current,
                 onClick = { onSeek(segment.startSeconds) },
