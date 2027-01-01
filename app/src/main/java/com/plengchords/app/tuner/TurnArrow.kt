@@ -11,8 +11,11 @@ import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.util.lerp
 import com.plengchords.app.ui.theme.Ink
 import com.plengchords.app.ui.theme.OffTuneRed
+import kotlin.math.cos
+import kotlin.math.sin
 
 /**
  * Runs from 0 to 1 again and again, once for each half turn of the peg. It starts half way, where
@@ -29,31 +32,57 @@ internal fun rememberTurn(): () -> Float {
     return { (progress.value + 0.5f) % 1f }
 }
 
+/** The middle line of the arrow, as an oval around the peg, and how far it goes up and down. */
+private const val RADIUS_X = 18f
+private const val RADIUS_Y = 22f
+private const val TAIL_ANGLE = -1.35f
+private const val HEAD_ANGLE = 0.95f
+private const val TIP_ANGLE = 0.6f
+private const val STEPS = 24
+
 /**
- * Draws a straight arrow that slides over the [peg] the way its front should move, up or down.
- * [turn] is how far it has come, from 0 to 1. It grows at the start and shrinks away at the end.
+ * Draws a curved arrow around the outside of a peg with its middle at [peg], in the direction that
+ * the peg should turn, up or down. Its head runs around first and its tail follows. [turn] is how
+ * far they have come, from 0 to 1, with the whole arrow showing half way.
  */
-internal fun DrawScope.drawTurnArrow(peg: Offset, isUp: Boolean, turn: Float) {
-    val grown = minOf(1f, turn / 0.15f, (1 - turn) / 0.15f)
-    val eased = turn * turn * (3 - 2 * turn)
+internal fun DrawScope.drawTurnArrow(peg: Offset, isOnLeft: Boolean, isUp: Boolean, turn: Float) {
+    val outward = if (isOnLeft) -1 else 1
     val direction = if (isUp) -1 else 1
-    val middle = peg + Offset(0f, direction * (eased - 0.5f) * 12f)
+    val size = minOf(1f, turn / 0.1f, (1 - turn) / 0.1f)
+    val head = lerp(TAIL_ANGLE, HEAD_ANGLE, ease(turn / 0.45f))
+    val tail = lerp(TAIL_ANGLE, HEAD_ANGLE, ease((turn - 0.6f) / 0.4f))
 
-    fun Path.to(across: Float, along: Float) =
-        lineTo(middle.x + across * grown, middle.y + direction * along * grown)
+    /** A point at [angle], 0 being furthest from the headstock, and [aside] of the middle line. */
+    fun pointAt(angle: Float, aside: Float = 0f) = peg + Offset(
+        outward * ((RADIUS_X + aside) * cos(angle) - 3f),
+        direction * (RADIUS_Y + aside) * sin(angle),
+    )
 
-    val arrow = Path().apply {
-        moveTo(middle.x, middle.y + direction * 20f * grown)
-        to(10f, 7f)
-        to(3f, 7f)
-        to(3f, -18f)
-        to(-3f, -18f)
-        to(-3f, 7f)
-        to(-10f, 7f)
-        close()
+    val arrow = Path()
+    fun to(point: Offset) = arrow.lineTo(point.x, point.y)
+    val start = pointAt(tail)
+    arrow.moveTo(start.x, start.y)
+    // Out along one side, which gets wider towards the head, and back along the other.
+    for (step in 1..STEPS) {
+        val part = step / STEPS.toFloat()
+        to(pointAt(lerp(tail, head, part), 3.2f * part * size))
     }
+    to(pointAt(head, 7.5f * size))
+    to(pointAt(head + TIP_ANGLE * size))
+    to(pointAt(head, -7.5f * size))
+    for (step in STEPS downTo 1) {
+        val part = step / STEPS.toFloat()
+        to(pointAt(lerp(tail, head, part), -3.2f * part * size))
+    }
+    arrow.close()
     // The wide strokes round the corners. The dark one sets the arrow off from the white peg.
-    drawPath(arrow, Ink, style = Stroke(9f * grown, join = StrokeJoin.Round))
-    drawPath(arrow, OffTuneRed, style = Stroke(5f * grown, join = StrokeJoin.Round))
+    drawPath(arrow, Ink, style = Stroke(5.5f * size, join = StrokeJoin.Round))
+    drawPath(arrow, OffTuneRed, style = Stroke(2f * size, join = StrokeJoin.Round))
     drawPath(arrow, OffTuneRed)
+}
+
+/** Speeds up and slows down like a hand, from 0 to 1. */
+internal fun ease(progress: Float): Float {
+    val part = progress.coerceIn(0f, 1f)
+    return part * part * (3 - 2 * part)
 }

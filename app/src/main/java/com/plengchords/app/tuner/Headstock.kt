@@ -131,7 +131,7 @@ internal fun GuitarType.turnsUp(string: GuitarString, tighten: Boolean): Boolean
 
 /**
  * A guitar headstock seen from the front. The string of [reading] lights up in white, and in green
- * when it is in tune. Until then, its peg turns and an arrow slides over it the same way. [locked]
+ * when it is in tune. Until then, its peg turns and an arrow runs around it the same way. [locked]
  * has a white letter, and each string in [tuned] has a check mark.
  */
 @Composable
@@ -179,7 +179,8 @@ fun Headstock(
                         highlight(string)?.let { lightUp(string, type.placeOf(string), it) }
                     }
                     if (outOfTune != null && turn != null) {
-                        drawTurnArrow(type.placeOf(outOfTune.string).peg, isUp, turn())
+                        val place = type.placeOf(outOfTune.string)
+                        drawTurnArrow(place.peg, place.isPegOnLeft, isUp, turn())
                     }
                 }
             }
@@ -276,9 +277,7 @@ private fun DrawScope.inImageUnits(draw: DrawScope.() -> Unit) =
  * and ends with its edge to the front, so that its broad side shows half way.
  */
 private fun whitePeg(isUp: Boolean, turn: Float): Int {
-    // Speeds up and slows down like a hand.
-    val eased = turn * turn * (3 - 2 * turn)
-    val way = (if (isUp) eased else 1 - eased) + 0.5f
+    val way = (if (isUp) ease(turn) else 1 - ease(turn)) + 0.5f
     return (way * PEG_FRAMES).roundToInt() % PEG_FRAMES
 }
 
