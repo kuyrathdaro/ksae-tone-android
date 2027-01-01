@@ -15,6 +15,7 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -28,15 +29,15 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.dp
 import androidx.compose.ui.util.lerp
 import kotlin.math.abs
 
 /**
  * A row of [labels] that slides under the finger and stops with one of them in the middle. That
- * one is large and bright, and the others get smaller and fainter towards the edges.
+ * one is bold and bright, and the others are grey.
  *
  * [onSelect] is called as soon as another label comes to the middle, and when one is tapped. When
  * [selected] changes for another reason, the row slides there by itself. Labels must differ.
@@ -47,8 +48,6 @@ internal fun Wheel(
     selected: String,
     onSelect: (String) -> Unit,
     itemWidth: Dp,
-    height: Dp,
-    style: TextStyle,
     modifier: Modifier = Modifier,
 ) {
     val list = rememberLazyListState(labels.indexOf(selected).coerceAtLeast(0))
@@ -82,7 +81,7 @@ internal fun Wheel(
         }
     }
 
-    BoxWithConstraints(modifier.fillMaxWidth().height(height)) {
+    BoxWithConstraints(modifier.fillMaxWidth().height(52.dp)) {
         LazyRow(
             Modifier.selectableGroup(),
             list,
@@ -103,29 +102,28 @@ internal fun Wheel(
                             role = Role.RadioButton,
                         ) { onSelect(label) }
                         .graphicsLayer {
-                            val distance = list.distanceFromMiddle(label)
-                            val near = 1 - distance.coerceAtMost(1f)
+                            val near = 1 - list.distanceFromMiddle(label).coerceAtMost(1f)
                             val size = lerp(SIDE_SIZE, 1f, near)
                             scaleX = size
                             scaleY = size
-                            alpha = if (distance < 1) {
-                                lerp(SIDE_ALPHA, 1f, near)
-                            } else {
-                                (SIDE_ALPHA * (1.25f - distance / 4)).coerceAtLeast(EDGE_ALPHA)
-                            }
+                            alpha = lerp(SIDE_ALPHA, 1f, near)
                         },
                     contentAlignment = Alignment.Center,
                 ) {
-                    Text(label, fontWeight = FontWeight.Bold, maxLines = 1, style = style)
+                    Text(
+                        label,
+                        fontWeight = if (label == selected) FontWeight.Bold else null,
+                        maxLines = 1,
+                        style = MaterialTheme.typography.headlineSmall,
+                    )
                 }
             }
         }
     }
 }
 
-private const val SIDE_SIZE = 0.62f
-private const val SIDE_ALPHA = 0.55f
-private const val EDGE_ALPHA = 0.15f
+private const val SIDE_SIZE = 0.85f
+private const val SIDE_ALPHA = 0.5f
 
 private fun LazyListState.middle(): Float =
     (layoutInfo.viewportStartOffset + layoutInfo.viewportEndOffset) / 2f

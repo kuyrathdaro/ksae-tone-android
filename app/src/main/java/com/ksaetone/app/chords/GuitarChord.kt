@@ -20,9 +20,6 @@ enum class ChordKind(val suffix: String, val intervals: List<Int>) {
 data class GuitarChord(val root: Int, val kind: ChordKind) {
     val name: String get() = NOTE_NAMES[root] + kind.suffix
 
-    /** The same chord named with a flat, or null when its root has only one name. */
-    val otherName: String? get() = FLAT_NAMES[NOTE_NAMES[root]]?.let { it + kind.suffix }
-
     /** The notes as semitones above C, root first. */
     val notes: List<Int> get() = kind.intervals.map { (root + it) % 12 }
 }

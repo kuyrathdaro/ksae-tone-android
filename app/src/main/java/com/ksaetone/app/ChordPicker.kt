@@ -2,12 +2,8 @@ package com.ksaetone.app
 
 import androidx.activity.compose.BackHandler
 import androidx.annotation.StringRes
-import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -21,7 +17,7 @@ import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.Badge
 import androidx.compose.material3.BadgedBox
-import androidx.compose.material3.Button
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -39,18 +35,11 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.drawBehind
-import androidx.compose.ui.geometry.CornerRadius
-import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.SolidColor
-import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.LiveRegionMode
-import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.liveRegion
@@ -59,15 +48,12 @@ import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import com.ksaetone.app.chords.ALL_CHORDS
 import com.ksaetone.app.chords.ChordKind
 import com.ksaetone.app.chords.ChordLevel
 import com.ksaetone.app.chords.GuitarChord
 import com.ksaetone.app.chords.NOTE_NAMES
 import com.ksaetone.app.chords.couldBeChord
 import com.ksaetone.app.chords.findChord
-import com.ksaetone.app.chords.shapes
-import com.ksaetone.app.tuner.drawTunerGrid
 import com.ksaetone.app.ui.theme.InTuneGreen
 import com.ksaetone.app.ui.theme.OffTuneRed
 
@@ -99,36 +85,11 @@ internal fun ChordPicker(
             )
             LevelRow(level, onLevelChange)
         }
-        // Without this, chords that the level hides would seem to be missing from the app.
-        if (level != ChordLevel.Advanced) {
-            Text(
-                stringResource(
-                    R.string.chords_level_count,
-                    stringResource(levelLabel(level)),
-                    level.chords.size,
-                    ALL_CHORDS.size,
-                ),
-                Modifier
-                    .clip(MaterialTheme.shapes.small)
-                    .clickable(
-                        onClickLabel = stringResource(R.string.chords_filter),
-                        role = Role.Button,
-                        onClick = { isFiltering = true },
-                    )
-                    .padding(horizontal = 12.dp, vertical = 4.dp),
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                style = MaterialTheme.typography.bodySmall,
-            )
-        }
         ChordWheels(chord, onChordChange, level)
-        ChordTitle(chord)
     }
 }
 
-/**
- * A slider for the root and one for the kind of chord. They stand on the line and in the circle
- * that the tuner shows its notes in.
- */
+/** A slider for the root and one for the kind of chord, with thin lines around them. */
 @Composable
 private fun ChordWheels(
     chord: GuitarChord,
@@ -143,28 +104,8 @@ private fun ChordWheels(
     val roots = level.roots(chord)
     val kinds = level.kinds(chord)
     val kindLabels = kinds.map { kindLabel(it) }
-    val colors = MaterialTheme.colorScheme
-    val line = colors.outline
-    val pill = colors.surfaceVariant
-    val fill = colors.background
-    Column(
-        Modifier.drawBehind {
-            drawTunerGrid(colors.outlineVariant, size.height)
-            val rootY = ROOT_HEIGHT.toPx() / 2
-            val kindY = (ROOT_HEIGHT + KIND_HEIGHT / 2).toPx()
-            val width = 1.5.dp.toPx()
-            drawLine(line, Offset(center.x, 0f), Offset(center.x, size.height), width)
-            drawCircle(fill, RING.toPx(), Offset(center.x, rootY))
-            drawCircle(line, RING.toPx(), Offset(center.x, rootY), style = Stroke(2.dp.toPx()))
-            val pillSize = Size(KIND_WIDTH.toPx(), 36.dp.toPx())
-            drawRoundRect(
-                pill,
-                Offset(center.x - pillSize.width / 2, kindY - pillSize.height / 2),
-                pillSize,
-                CornerRadius(pillSize.height / 2),
-            )
-        },
-    ) {
+    Column {
+        HorizontalDivider()
         Wheel(
             roots.map { NOTE_NAMES[it] },
             NOTE_NAMES[chord.root],
@@ -174,9 +115,8 @@ private fun ChordWheels(
                 onChordChange(reached)
             },
             itemWidth = 72.dp,
-            height = ROOT_HEIGHT,
-            style = MaterialTheme.typography.headlineMedium,
         )
+        HorizontalDivider()
         Wheel(
             kindLabels,
             kindLabel(chord.kind),
@@ -185,17 +125,11 @@ private fun ChordWheels(
                 wantedKind = kind
                 onChordChange(chord.copy(kind = kind))
             },
-            itemWidth = KIND_WIDTH,
-            height = KIND_HEIGHT,
-            style = MaterialTheme.typography.titleLarge,
+            itemWidth = 96.dp,
         )
+        HorizontalDivider()
     }
 }
-
-private val ROOT_HEIGHT = 72.dp
-private val KIND_HEIGHT = 48.dp
-private val KIND_WIDTH = 92.dp
-private val RING = 32.dp
 
 /** The way back, the name of the page, and what [end] adds on the other side. */
 @Composable
@@ -226,7 +160,11 @@ private fun FilterButton(isOpen: Boolean, level: ChordLevel, onClick: () -> Unit
             Icon(
                 painterResource(if (isOpen) R.drawable.ic_clear else R.drawable.ic_filter),
                 stringResource(
-                    if (isOpen) R.string.chords_close_filter else R.string.chords_filter
+                    when {
+                        isOpen -> R.string.chords_close_filter
+                        level != ChordLevel.Advanced -> R.string.chords_filter_hides
+                        else -> R.string.chords_filter
+                    }
                 ),
             )
         }
@@ -340,38 +278,6 @@ private fun kindLabel(kind: ChordKind): String = when (kind) {
     ChordKind.Major -> stringResource(R.string.chords_major)
     ChordKind.Minor -> stringResource(R.string.chords_minor)
     else -> kind.suffix
-}
-
-/** The name as it is written in songs, and then in words with its notes. */
-@Composable
-internal fun ChordTitle(chord: GuitarChord) {
-    FlowRow(
-        Modifier.padding(horizontal = 16.dp),
-        horizontalArrangement = Arrangement.spacedBy(12.dp, Alignment.CenterHorizontally),
-        itemVerticalAlignment = Alignment.CenterVertically,
-    ) {
-        val otherName = chord.otherName
-        Text(
-            if (otherName == null) {
-                chord.name
-            } else {
-                stringResource(R.string.chords_two_names, chord.name, otherName)
-            },
-            Modifier.semantics { heading() },
-            style = MaterialTheme.typography.titleLarge,
-        )
-        val notes = noteNames(chord.notes)
-        val root = NOTE_NAMES[chord.root]
-        Text(
-            when (chord.kind) {
-                ChordKind.Major -> stringResource(R.string.chords_major_notes, root, notes)
-                ChordKind.Minor -> stringResource(R.string.chords_minor_notes, root, notes)
-                else -> stringResource(R.string.chords_notes, notes)
-            },
-            style = MaterialTheme.typography.bodyMedium,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-        )
-    }
 }
 
 internal fun noteNames(notes: Collection<Int>): String =

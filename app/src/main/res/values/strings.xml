@@ -12,10 +12,6 @@
     <string name="tab_song">Songs</string>
     <string name="tab_tools">Tools</string>
     <string name="tab_tuner">Tuner</string>
-    <string name="chords_two_names">%1$s or %2$s</string>
-    <string name="chords_notes">Notes: %1$s</string>
-    <string name="chords_major_notes">%1$s major · %2$s</string>
-    <string name="chords_minor_notes">%1$s minor · %2$s</string>
     <string name="chords_beginner">Beginner</string>
     <string name="chords_intermediate">Intermediate</string>
     <string name="chords_advanced">Advanced</string>
@@ -33,8 +29,8 @@
     <string name="chords_library">Chord Library</string>
     <string name="chords_library_help">See where your fingers go, and check how you play</string>
     <string name="chords_filter">Search and levels</string>
+    <string name="chords_filter_hides">Search and levels. Some chords are hidden.</string>
     <string name="chords_close_filter">Close search and levels</string>
-    <string name="chords_level_count">%1$s: %2$d of %3$d chords</string>
     <string name="chords_hear">Hear the chord</string>
     <string name="chords_check">Check how you play the chord</string>
     <string name="chords_stop">Stop listening</string>

@@ -36,6 +36,7 @@ import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import com.ksaetone.app.audio.MICROPHONE_SAMPLE_RATE
@@ -109,7 +110,11 @@ fun ChordLibraryScreen(
                     if (isListening) {
                         // The result takes the place of the sliders, so the chord stays the same.
                         PageHeader(stringResource(R.string.chords_library), onBack = stop)
-                        ChordTitle(chord)
+                        Text(
+                            chord.name,
+                            fontWeight = FontWeight.Bold,
+                            style = MaterialTheme.typography.headlineMedium,
+                        )
                     } else {
                         ChordPicker(
                             stringResource(R.string.chords_library),
