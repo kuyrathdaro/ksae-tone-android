@@ -33,13 +33,39 @@ class MetronomeTest {
         assertNull(tap.tap(0L))
         assertEquals(75, tap.tap(800L))
 
-        // Pause longer than resetAfterMillis starts a fresh measurement.
-        assertNull(tap.tap(4_000L))
-        assertEquals(MAX_BPM, tap.tap(4_100L))
+        // Tapping at MIN_BPM (2000 ms apart) should still register without resetting.
+        tap.reset()
+        assertNull(tap.tap(0L))
+        assertEquals(MIN_BPM, tap.tap(2_000L))
+
+        // Pause longer than resetAfterMillis (2500 ms) starts a fresh measurement.
+        assertNull(tap.tap(5_000L))
+        assertEquals(MAX_BPM, tap.tap(5_100L))
 
         // Non-increasing timestamp resets.
-        assertNull(tap.tap(4_000L))
-        assertEquals(MIN_BPM, tap.tap(6_000L))
+        assertNull(tap.tap(5_000L))
+        assertEquals(MIN_BPM, tap.tap(7_500L))
+    }
+
+    @Test
+    fun dialAngleAndPointerOffsetMapSymmetricallyAndClampGap() {
+        assertEquals(120f, bpmToDialAngle(30), 0.001f)
+        assertEquals(270f, bpmToDialAngle(135), 0.001f)
+        assertEquals(420f, bpmToDialAngle(240), 0.001f)
+        assertEquals(120f, bpmToDialAngle(10), 0.001f)
+        assertEquals(420f, bpmToDialAngle(300), 0.001f)
+
+        // Straight up is the midpoint (135 BPM), straight left is 72 BPM, straight right is 198 BPM.
+        assertEquals(135, dialOffsetToBpm(0f, -100f))
+        assertEquals(72, dialOffsetToBpm(-100f, 0f))
+        assertEquals(198, dialOffsetToBpm(100f, 0f))
+        // Endpoints of the 300-degree arc.
+        assertEquals(30, dialOffsetToBpm(-50f, 86.6f))
+        assertEquals(240, dialOffsetToBpm(50f, 86.6f))
+        // Dead gap at the bottom clamps cleanly to each nearest end.
+        assertEquals(30, dialOffsetToBpm(-20f, 100f))
+        assertEquals(240, dialOffsetToBpm(20f, 100f))
+        assertEquals(30, dialOffsetToBpm(0f, 100f))
     }
 
     @Test
@@ -89,16 +115,16 @@ class MetronomeTest {
         }
         assertEquals(0, nextBeat)
 
-        // Start a very slow beat at 40 BPM, then jump to 200 BPM and verify rapid response.
+        // Start a very slow beat at 30 BPM, then jump to 240 BPM and verify rapid response.
         val jumpWave = MetronomeWave(accent = shortArrayOf(100), beat = shortArrayOf(50))
-        assertEquals(0, jumpWave.fill(chunk, bpm = 40, beatsPerMeasure = 4))
+        assertEquals(0, jumpWave.fill(chunk, bpm = 30, beatsPerMeasure = 4))
         var samplesWaited = chunk.size
         var jumpedBeat = -1
         while (jumpedBeat < 0 && samplesWaited < METRONOME_RATE) {
-            jumpedBeat = jumpWave.fill(chunk, bpm = 200, beatsPerMeasure = 4)
+            jumpedBeat = jumpWave.fill(chunk, bpm = 240, beatsPerMeasure = 4)
             samplesWaited += chunk.size
         }
         assertEquals(1, jumpedBeat)
-        assertTrue(samplesWaited <= samplesPerBeat(200) + chunk.size * 2)
+        assertTrue(samplesWaited <= samplesPerBeat(240) + chunk.size * 2)
     }
 }

@@ -113,6 +113,8 @@
     <string name="metronome_4_4">4/4</string>
     <string name="metronome_6_8">6/8</string>
     <string name="metronome_beat">Beat %1$d of %2$d</string>
+    <string name="metronome_beats_per_min">Beats per min</string>
+    <string name="metronome_time_signature">Time signature</string>
     <string name="trainer_title">Chord Trainer</string>
     <string name="trainer_help">Practice chord progressions hands-free with live feedback</string>
     <string name="trainer_start">Start practice</string>

@@ -8,6 +8,7 @@ import androidx.annotation.StringRes
 import com.ksaetone.app.R
 import kotlin.math.PI
 import kotlin.math.abs
+import kotlin.math.atan2
 import kotlin.math.exp
 import kotlin.math.roundToInt
 import kotlin.math.sin
@@ -20,9 +21,9 @@ import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.isActive
 
 const val METRONOME_RATE = 44_100
-const val MIN_BPM = 40
-const val MAX_BPM = 220
-const val DEFAULT_BPM = 100
+const val MIN_BPM = 30
+const val MAX_BPM = 240
+const val DEFAULT_BPM = 120
 
 private const val CLICK_MILLIS = 30
 private const val CHUNK_SAMPLES = 1024
@@ -41,7 +42,7 @@ enum class TimeSignature(@param:StringRes val label: Int, val beats: Int) {
 /** Estimates BPM from the spacing of recent taps, resetting after a pause. */
 class TapTempo(
     private val maxTaps: Int = 5,
-    private val resetAfterMillis: Long = 2_000L,
+    private val resetAfterMillis: Long = 2_500L,
 ) {
     private val taps = ArrayDeque<Long>()
 
@@ -62,6 +63,29 @@ class TapTempo(
     fun reset() {
         taps.clear()
     }
+}
+
+internal const val DIAL_START_DEG = 120f
+internal const val DIAL_SWEEP_DEG = 300f
+internal val DIAL_MARKS = listOf(30, 75, 135, 195, 240)
+
+/** Maps [bpm] in `MIN_BPM..MAX_BPM` onto the dial arc angle in degrees (clockwise from 3 o'clock). */
+internal fun bpmToDialAngle(bpm: Int): Float {
+    val clamped = bpm.coerceIn(MIN_BPM, MAX_BPM)
+    return DIAL_START_DEG + (clamped - MIN_BPM).toFloat() / (MAX_BPM - MIN_BPM) * DIAL_SWEEP_DEG
+}
+
+/** Converts a pointer offset `(dx, dy)` from the dial center into the clamped BPM on the arc. */
+internal fun dialOffsetToBpm(dx: Float, dy: Float): Int {
+    val rawDeg = (Math.toDegrees(atan2(dy.toDouble(), dx.toDouble())) + 360.0) % 360.0
+    val fromStart = (rawDeg - DIAL_START_DEG + 360.0) % 360.0
+    val clampedDeg = if (fromStart > DIAL_SWEEP_DEG) {
+        if (fromStart < 330.0) DIAL_SWEEP_DEG.toDouble() else 0.0
+    } else {
+        fromStart
+    }
+    val fraction = clampedDeg / DIAL_SWEEP_DEG
+    return (MIN_BPM + fraction * (MAX_BPM - MIN_BPM)).roundToInt().coerceIn(MIN_BPM, MAX_BPM)
 }
 
 /** Exact sample count between beats at [bpm], kept fractional to avoid drift. */
