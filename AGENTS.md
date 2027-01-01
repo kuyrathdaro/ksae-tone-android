@@ -1,6 +1,6 @@
 # Instructions for coding agents
 
-Android app for Pleng Chords, written in Kotlin with Jetpack Compose. One `:app` module with two
+Android app for Ksae Tone, written in Kotlin with Jetpack Compose. One `:app` module with two
 tabs: choose a song, play it and follow its chords, or tune a guitar.
 
 - `audio/` decodes a song to mono samples at the rate the model needs, and records the microphone.
