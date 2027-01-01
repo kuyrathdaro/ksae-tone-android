@@ -59,16 +59,29 @@ internal class StringPlace(val nut: Float, val post: Offset, val peg: Offset, va
 /** The headstocks that the tuner can show. The images are [WIDTH] by [HEIGHT]. */
 enum class GuitarType(
     @param:StringRes val label: Int,
+    @param:StringRes internal val pegs: Int,
     @param:DrawableRes internal val image: Int,
     /** Height of the area that reacts to a tap, so that neighbours do not overlap. */
     internal val pegSpacing: Float,
     internal val letterSize: Float,
 ) {
     /** Three pegs on each side. */
-    Acoustic(R.string.tuner_acoustic, R.drawable.headstock_acoustic, 60f, 46f),
+    Acoustic(
+        R.string.tuner_acoustic,
+        R.string.tuner_pegs_both_sides,
+        R.drawable.headstock_acoustic,
+        pegSpacing = 60f,
+        letterSize = 46f,
+    ),
 
     /** Six pegs in a row. */
-    Electric(R.string.tuner_electric, R.drawable.headstock_electric, 48f, 40f),
+    Electric(
+        R.string.tuner_electric,
+        R.string.tuner_pegs_in_line,
+        R.drawable.headstock_electric,
+        pegSpacing = 48f,
+        letterSize = 40f,
+    ),
 }
 
 private const val WIDTH = 320f
