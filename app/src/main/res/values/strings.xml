@@ -132,4 +132,21 @@
     <string name="trainer_prog_sevenths">Jazz turnaround</string>
     <string name="trainer_prog_maj7">Dreamy major 7</string>
     <string name="trainer_prog_sus">Sus workout</string>
+    <string name="scales_title">Scale Explorer</string>
+    <string name="scales_help">Explore guitar scales on the fretboard and tap any fret to hear it</string>
+    <string name="scales_notes">Notes</string>
+    <string name="scales_intervals">Intervals</string>
+    <string name="scales_hear">Hear scale</string>
+    <string name="scales_tap_hint">Tap any fret to hear its note</string>
+    <string name="scales_note_root">%1$s%2$d · Root (1)</string>
+    <string name="scales_note_in_scale">%1$s%2$d · Interval %3$s</string>
+    <string name="scales_note_outside">%1$s%2$d · Outside scale</string>
+    <string name="scales_fretboard_description">%1$s fretboard, frets 0 to 12</string>
+    <string name="scale_minor_pentatonic">Minor pentatonic</string>
+    <string name="scale_major_pentatonic">Major pentatonic</string>
+    <string name="scale_blues">Blues</string>
+    <string name="scale_major">Major</string>
+    <string name="scale_natural_minor">Natural minor</string>
+    <string name="scale_dorian">Dorian</string>
+    <string name="scale_mixolydian">Mixolydian</string>
 </resources>

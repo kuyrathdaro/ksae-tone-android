@@ -19,6 +19,8 @@ private const val STRUM_MILLIS = 2200
 private const val STRUM_STEP_MILLIS = 45
 private const val CHIME_MILLIS = 600
 private const val CHIME_STEP_SECONDS = 0.09
+private const val SCALE_STEP_MILLIS = 240
+private const val SCALE_TAIL_MILLIS = 750
 private const val MAX_CACHED_TONES = 12
 private val CHIME_NOTES = doubleArrayOf(1318.5, 1975.5)
 
@@ -43,11 +45,15 @@ suspend fun playReferenceTone(frequency: Double) = play { cachedReferenceTone(fr
 /** Plays a slow strum over strings of these [frequencies], and returns once it is over. */
 suspend fun playStrum(frequencies: List<Double>) = play { strum(frequencies) }
 
+/** Plays an ascending scale of [frequencies] Hz and returns once the last note fades. */
+suspend fun playScale(frequencies: List<Double>) = play { scaleSequence(frequencies) }
+
 /** Plays a short bell and returns once it can no longer be heard. */
 suspend fun playChime() = play { cachedChime }
 
 private suspend fun play(sound: () -> ShortArray) = withContext(Dispatchers.Default) {
     val samples = sound()
+    if (samples.isEmpty()) return@withContext
     val track = try {
         AudioTrack.Builder()
             .setAudioAttributes(
@@ -122,6 +128,24 @@ internal fun strum(frequencies: List<Double>): ShortArray {
         addPluck(sound, start, frequency, fadeInSamples = 200.0)
     }
     // The loudest moment depends on the chord, and must not clip.
+    val loudest = sound.maxOf { abs(it) }.coerceAtLeast(1e-9)
+    val fade = TONE_RATE / 10
+    return ShortArray(size) { i ->
+        val edge = minOf(1.0, (size - 1 - i).toDouble() / fade)
+        (sound[i] / loudest * edge * 0.8 * Short.MAX_VALUE).toInt().toShort()
+    }
+}
+
+/** Ascending plucked scale notes ringing smoothly into the next note. */
+internal fun scaleSequence(frequencies: List<Double>): ShortArray {
+    if (frequencies.isEmpty()) return ShortArray(0)
+    val totalMillis = (frequencies.size - 1) * SCALE_STEP_MILLIS + SCALE_TAIL_MILLIS
+    val size = TONE_RATE * totalMillis / 1000
+    val sound = DoubleArray(size)
+    frequencies.forEachIndexed { index, frequency ->
+        val start = index * SCALE_STEP_MILLIS * TONE_RATE / 1000
+        addPluck(sound, start, frequency, fadeInSamples = 200.0)
+    }
     val loudest = sound.maxOf { abs(it) }.coerceAtLeast(1e-9)
     val fade = TONE_RATE / 10
     return ShortArray(size) { i ->
