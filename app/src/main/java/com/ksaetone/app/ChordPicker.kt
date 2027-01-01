@@ -47,6 +47,7 @@ import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardCapitalization
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.ksaetone.app.chords.ChordKind
@@ -55,6 +56,7 @@ import com.ksaetone.app.chords.GuitarChord
 import com.ksaetone.app.chords.Spelling
 import com.ksaetone.app.chords.couldBeChord
 import com.ksaetone.app.chords.findChord
+import com.ksaetone.app.tuner.Tuning
 import com.ksaetone.app.ui.theme.OffTuneRed
 
 /**
@@ -66,6 +68,7 @@ internal fun ChordPicker(
     title: String,
     chord: GuitarChord,
     onChordChange: (GuitarChord) -> Unit,
+    tuning: Tuning,
     level: ChordLevel,
     onLevelChange: (ChordLevel) -> Unit,
     spelling: Spelling,
@@ -89,6 +92,7 @@ internal fun ChordPicker(
             LevelRow(level, onLevelChange)
         }
         ChordWheels(chord, onChordChange, level, spelling)
+        TuningNotice(tuning)
     }
 }
 
@@ -301,4 +305,17 @@ private fun kindLabel(kind: ChordKind): String = when (kind) {
     ChordKind.Major -> stringResource(R.string.chords_major)
     ChordKind.Minor -> stringResource(R.string.chords_minor)
     else -> kind.suffix
+}
+
+/** Warns that the shapes do not fit when [tuning] moves only some strings. */
+@Composable
+internal fun TuningNotice(tuning: Tuning) {
+    if (tuning.shift != null) return
+    Text(
+        stringResource(R.string.chords_other_tuning, stringResource(tuning.label)),
+        Modifier.padding(horizontal = 16.dp, vertical = 2.dp),
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
+        style = MaterialTheme.typography.bodySmall,
+        textAlign = TextAlign.Center,
+    )
 }

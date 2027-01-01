@@ -6,6 +6,7 @@ import com.ksaetone.app.chords.checkChord
 import com.ksaetone.app.chords.shapes
 import com.ksaetone.app.tuner.GuitarString
 import com.ksaetone.app.tuner.PitchDetector
+import com.ksaetone.app.tuner.Tuning
 import com.ksaetone.app.tuner.centsBetween
 import com.ksaetone.app.tuner.noteFrequency
 import kotlin.math.abs
@@ -18,16 +19,17 @@ class TunerSoundsTest {
     fun hasThePitchOfTheString() {
         val detector = PitchDetector(MICROPHONE_SAMPLE_RATE)
         for (string in GuitarString.entries) {
-            val tone = referenceTone(string.frequency())
+            val tone = referenceTone(Tuning.Standard.frequency(string))
             val frame = FloatArray(detector.frameSize) { tone[it + 1000] / 32768f }
-            assertEquals(0.0, centsBetween(string.frequency(), detector.detect(frame)!!), 1.0)
+            val heard = detector.detect(frame)!!
+            assertEquals(0.0, centsBetween(Tuning.Standard.frequency(string), heard), 1.0)
         }
     }
 
     @Test
     fun startsAndEndsQuietlyWithoutClipping() {
         for (string in GuitarString.entries) {
-            val tone = referenceTone(string.frequency())
+            val tone = referenceTone(Tuning.Standard.frequency(string))
             assertEquals(0, tone.first().toInt())
             assertEquals(0, tone.last().toInt())
             assertTrue(tone.maxOf { abs(it.toInt()) } < 32_000)

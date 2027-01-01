@@ -58,6 +58,7 @@ fun SettingsButton(onClick: () -> Unit, modifier: Modifier = Modifier) {
 
 @Composable
 fun SettingsPage(
+    tuning: Tuning,
     a4: Int,
     hasChime: Boolean,
     onTuningClick: () -> Unit,
@@ -79,7 +80,7 @@ fun SettingsPage(
         HorizontalDivider()
         ValueRow(
             stringResource(R.string.tuner_tuning),
-            stringResource(R.string.tuner_tuning_value),
+            stringResource(R.string.tuner_tuning_value, stringResource(tuning.label)),
             onTuningClick,
         )
         HorizontalDivider()
@@ -190,6 +191,7 @@ private fun SettingsPagePreview() {
     KsaeToneTheme {
         Surface {
             SettingsPage(
+                tuning = Tuning.Standard,
                 a4 = STANDARD_A4,
                 hasChime = true,
                 onTuningClick = {},

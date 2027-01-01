@@ -51,6 +51,7 @@ import com.ksaetone.app.tuner.SettingsButton
 import com.ksaetone.app.tuner.TRAIL_LENGTH
 import com.ksaetone.app.tuner.Tuner
 import com.ksaetone.app.tuner.TunerReading
+import com.ksaetone.app.tuner.Tuning
 import com.ksaetone.app.tuner.TuningButton
 import com.ksaetone.app.tuner.centsBetween
 import com.ksaetone.app.tuner.headstockUnit
@@ -84,8 +85,8 @@ fun TunerScreen(
     var trail by remember { mutableStateOf(emptyList<Float?>()) }
 
     // The marks are saved while another page is open, and are wrong once the user has chosen
-    // another headstock, which means another guitar, or another reference pitch there.
-    val setup = "${settings.type} ${settings.a4}"
+    // another headstock, which means another guitar, or other notes for the strings there.
+    val setup = "${settings.type} ${settings.a4} ${settings.tuning}"
     var tunedSetup by rememberSaveable { mutableStateOf(setup) }
     if (tunedSetup != setup) {
         tuned = emptySet()
@@ -106,6 +107,7 @@ fun TunerScreen(
     val microphone = rememberMicrophone {
         tuner.lockedString = locked
         tuner.a4 = settings.a4
+        tuner.tuning = settings.tuning
         tuner.tuned = tuned
         try {
             listen { pitch ->
@@ -136,10 +138,12 @@ fun TunerScreen(
             locked = locked,
             tuned = tuned,
             type = settings.type,
+            tuning = settings.tuning,
             a4 = settings.a4,
             onPegClick = { string ->
                 choose(string)
-                sound = scope.launch { playReferenceTone(string.frequency(settings.a4)) }
+                val frequency = settings.tuning.frequency(string, settings.a4)
+                sound = scope.launch { playReferenceTone(frequency) }
             },
             onAutoChange = { auto ->
                 choose(if (auto) null else reading?.string ?: GuitarString.LowE)
@@ -185,6 +189,7 @@ fun TunerContent(
     locked: GuitarString?,
     tuned: Set<GuitarString>,
     type: GuitarType,
+    tuning: Tuning,
     a4: Int,
     onPegClick: (GuitarString) -> Unit,
     onAutoChange: (Boolean) -> Unit,
@@ -193,13 +198,14 @@ fun TunerContent(
     modifier: Modifier = Modifier,
 ) {
     val headstock = @Composable { headstockModifier: Modifier ->
-        Headstock(type, reading, locked, tuned, onPegClick, headstockModifier)
+        Headstock(type, tuning, reading, locked, tuned, onPegClick, headstockModifier)
     }
     val display = @Composable { height: Dp, displayModifier: Modifier ->
         PitchDisplay(
             reading,
             trail,
             target = reading?.string ?: locked,
+            tuning,
             hint = if (locked == null) stringResource(R.string.tuner_auto_hint) else null,
             height,
             displayModifier,
@@ -211,13 +217,13 @@ fun TunerContent(
             verticalAlignment = Alignment.CenterVertically,
         ) {
             // The box keeps the area that reacts to a tap as wide as the text.
-            Box(Modifier.weight(1f)) { TuningButton(onTuningClick) }
+            Box(Modifier.weight(1f)) { TuningButton(tuning, onTuningClick) }
             AutoSwitch(locked == null, onAutoChange)
             SettingsButton(onSettingsClick)
         }
     }
     val heard = reading?.frequency
-    val target = reading?.target ?: locked?.frequency(a4)
+    val target = reading?.target ?: locked?.let { tuning.frequency(it, a4) }
 
     BoxWithConstraints(modifier.fillMaxSize()) {
         if (maxWidth > maxHeight) {
@@ -289,6 +295,7 @@ private fun TunerAcousticPreview() {
                 locked = GuitarString.A,
                 tuned = setOf(GuitarString.LowE),
                 type = GuitarType.Acoustic,
+                tuning = Tuning.Standard,
                 a4 = STANDARD_A4,
                 onPegClick = {},
                 onAutoChange = {},
@@ -310,6 +317,7 @@ private fun TunerElectricPreview() {
                 locked = null,
                 tuned = setOf(GuitarString.G),
                 type = GuitarType.Electric,
+                tuning = Tuning.Standard,
                 a4 = STANDARD_A4,
                 onPegClick = {},
                 onAutoChange = {},

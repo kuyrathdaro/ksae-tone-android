@@ -70,12 +70,15 @@ class MainActivity : ComponentActivity() {
                         TuningPage(
                             type = settings.type,
                             onTypeChange = { settings.type = it },
+                            tuning = settings.tuning,
+                            onTuningChange = { settings.tuning = it },
                             onDone = { isChoosingTuning = false },
                             modifier = modifier,
                         )
                     } else if (isInSettings) {
                         BackHandler { isInSettings = false }
                         SettingsPage(
+                            tuning = settings.tuning,
                             a4 = settings.a4,
                             hasChime = settings.hasChime,
                             onTuningClick = { isChoosingTuning = true },

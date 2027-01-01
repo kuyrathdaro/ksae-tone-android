@@ -14,11 +14,15 @@ import com.ksaetone.app.chords.ChordLevel
 import com.ksaetone.app.chords.Spelling
 import com.ksaetone.app.tuner.GuitarType
 import com.ksaetone.app.tuner.STANDARD_A4
+import com.ksaetone.app.tuner.Tuning
 
 /** What the user has set about their guitar, kept until they change it. All tabs share it. */
 class GuitarSettings(private val saved: SharedPreferences) {
     private var typeState by mutableStateOf(
         GuitarType.entries.find { it.name == saved.getString(TYPE, null) } ?: GuitarType.Acoustic
+    )
+    private var tuningState by mutableStateOf(
+        Tuning.entries.find { it.name == saved.getString(TUNING, null) } ?: Tuning.Standard
     )
     private var a4State by mutableIntStateOf(saved.getInt(A4, STANDARD_A4))
     private var chordLevelState by mutableStateOf(
@@ -36,6 +40,14 @@ class GuitarSettings(private val saved: SharedPreferences) {
         set(value) {
             typeState = value
             saved.edit { putString(TYPE, value.name) }
+        }
+
+    /** The notes of the strings. */
+    var tuning: Tuning
+        get() = tuningState
+        set(value) {
+            tuningState = value
+            saved.edit { putString(TUNING, value.name) }
         }
 
     /** The pitch, in Hz, of the A above middle C. */
@@ -72,6 +84,7 @@ class GuitarSettings(private val saved: SharedPreferences) {
 
     private companion object {
         const val TYPE = "guitar"
+        const val TUNING = "tuning"
         const val A4 = "a4"
         const val CHORD_LEVEL = "chord_level"
         const val SPELLING = "spelling"
