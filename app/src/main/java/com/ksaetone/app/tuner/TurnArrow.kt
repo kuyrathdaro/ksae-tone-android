@@ -45,7 +45,13 @@ private const val STEPS = 24
  * the peg should turn, up or down. Its head runs around first and its tail follows. [turn] is how
  * far they have come, from 0 to 1, with the whole arrow showing half way.
  */
-internal fun DrawScope.drawTurnArrow(peg: Offset, isOnLeft: Boolean, isUp: Boolean, turn: Float) {
+internal fun DrawScope.drawTurnArrow(
+    peg: Offset,
+    isOnLeft: Boolean,
+    isUp: Boolean,
+    turn: Float,
+    path: Path = Path(),
+) {
     val outward = if (isOnLeft) -1 else 1
     val direction = if (isUp) -1 else 1
     val size = minOf(1f, turn / 0.1f, (1 - turn) / 0.1f)
@@ -58,10 +64,10 @@ internal fun DrawScope.drawTurnArrow(peg: Offset, isOnLeft: Boolean, isUp: Boole
         direction * (RADIUS_Y + aside) * sin(angle),
     )
 
-    val arrow = Path()
-    fun to(point: Offset) = arrow.lineTo(point.x, point.y)
+    path.reset()
+    fun to(point: Offset) = path.lineTo(point.x, point.y)
     val start = pointAt(tail)
-    arrow.moveTo(start.x, start.y)
+    path.moveTo(start.x, start.y)
     // Out along one side, which gets wider towards the head, and back along the other.
     for (step in 1..STEPS) {
         val part = step / STEPS.toFloat()
@@ -74,11 +80,11 @@ internal fun DrawScope.drawTurnArrow(peg: Offset, isOnLeft: Boolean, isUp: Boole
         val part = step / STEPS.toFloat()
         to(pointAt(lerp(tail, head, part), -3.2f * part * size))
     }
-    arrow.close()
+    path.close()
     // The wide strokes round the corners. The dark one sets the arrow off from the white peg.
-    drawPath(arrow, Ink, style = Stroke(5.5f * size, join = StrokeJoin.Round))
-    drawPath(arrow, OffTuneRed, style = Stroke(2f * size, join = StrokeJoin.Round))
-    drawPath(arrow, OffTuneRed)
+    drawPath(path, Ink, style = Stroke(5.5f * size, join = StrokeJoin.Round))
+    drawPath(path, OffTuneRed, style = Stroke(2f * size, join = StrokeJoin.Round))
+    drawPath(path, OffTuneRed)
 }
 
 /** Speeds up and slows down like a hand, from 0 to 1. */

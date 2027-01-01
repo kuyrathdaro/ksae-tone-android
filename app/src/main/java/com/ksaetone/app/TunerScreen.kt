@@ -55,12 +55,13 @@ import com.ksaetone.app.tuner.TuningButton
 import com.ksaetone.app.tuner.centsBetween
 import com.ksaetone.app.tuner.headstockUnit
 import com.ksaetone.app.ui.theme.KsaeToneTheme
+import java.util.concurrent.atomic.AtomicInteger
 import kotlin.math.abs
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.conflate
 import kotlinx.coroutines.flow.flowOn
-import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.transform
 import kotlinx.coroutines.launch
 
 /**
@@ -94,6 +95,14 @@ fun TunerScreen(
 
     val scope = rememberCoroutineScope()
     var sound by remember { mutableStateOf<Job?>(null) }
+    val activeSounds = remember { AtomicInteger(0) }
+    fun playSound(block: suspend () -> Unit) {
+        sound?.cancel()
+        activeSounds.incrementAndGet()
+        val job = scope.launch { block() }
+        job.invokeOnCompletion { activeSounds.decrementAndGet() }
+        sound = job
+    }
     fun choose(string: GuitarString?) {
         locked = string
         tuner.lockedString = string
@@ -108,22 +117,27 @@ fun TunerScreen(
         tuner.a4 = settings.a4
         tuner.tuned = tuned
         try {
-            listen { pitch ->
+            listen(isMuted = { activeSounds.get() > 0 }) { pitch ->
                 // The microphone also hears the app's own sounds.
-                if (sound?.isActive != true) {
+                if (activeSounds.get() == 0) {
                     reading = tuner.add(pitch)
                     val newest = reading?.let { trailPoint(it, pitch) }
                     // Once the old trail has run out there is nothing left to move.
                     if (newest != null || trail.any { it != null }) {
-                        trail = (listOf(newest) + trail).take(TRAIL_LENGTH)
+                        val nextTrail = ArrayList<Float?>(minOf(trail.size + 1, TRAIL_LENGTH))
+                        nextTrail.add(newest)
+                        val keep = minOf(trail.size, TRAIL_LENGTH - 1)
+                        for (i in 0 until keep) nextTrail.add(trail[i])
+                        trail = nextTrail
                     }
                     if ((tuner.tuned - tuned).isNotEmpty()) {
-                        if (settings.hasChime) sound = scope.launch { playChime() }
+                        if (settings.hasChime) playSound { playChime() }
                     }
                     tuned = tuner.tuned
                 }
             }
         } finally {
+            sound?.cancel()
             reading = null
             trail = emptyList()
         }
@@ -139,7 +153,7 @@ fun TunerScreen(
             a4 = settings.a4,
             onPegClick = { string ->
                 choose(string)
-                sound = scope.launch { playReferenceTone(string.frequency(settings.a4)) }
+                playSound { playReferenceTone(string.frequency(settings.a4)) }
             },
             onAutoChange = { auto ->
                 choose(if (auto) null else reading?.string ?: GuitarString.LowE)
@@ -169,10 +183,12 @@ private val SHORT_SCREEN = 540.dp
 
 /** Calls [onPitch] about twenty times a second until cancelled. */
 @RequiresPermission(Manifest.permission.RECORD_AUDIO)
-private suspend fun listen(onPitch: (Double?) -> Unit) {
+private suspend fun listen(isMuted: () -> Boolean, onPitch: (Double?) -> Unit) {
     val detector = PitchDetector(MICROPHONE_SAMPLE_RATE)
     microphoneFrames(detector.frameSize, hop = MICROPHONE_SAMPLE_RATE / 20)
-        .map { detector.detect(it) }
+        .transform { frame ->
+            if (!isMuted()) emit(detector.detect(frame))
+        }
         .flowOn(Dispatchers.IO)
         .conflate()
         .collect { onPitch(it) }

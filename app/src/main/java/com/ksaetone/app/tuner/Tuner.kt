@@ -34,7 +34,10 @@ class Tuner {
     /** The strings that have been in tune for a moment and not heard out of tune since. */
     var tuned: Set<GuitarString> = emptySet()
 
-    private val recent = ArrayDeque<Double>()
+    private val recent = DoubleArray(MEDIAN_OF)
+    private val sorted = DoubleArray(MEDIAN_OF)
+    private var recentSize = 0
+    private var recentNext = 0
     private var missed = 0
     private var reading: TunerReading? = null
     private var previous: TunerReading? = null
@@ -48,13 +51,15 @@ class Tuner {
             return reading
         }
         missed = 0
-        if (recent.isNotEmpty() && abs(centsBetween(median(), frequency)) > NEW_NOTE_CENTS) {
-            recent.clear()
+        if (recentSize > 0 && abs(centsBetween(median(), frequency)) > NEW_NOTE_CENTS) {
+            recentSize = 0
+            recentNext = 0
         }
-        recent.addLast(frequency)
-        if (recent.size > MEDIAN_OF) recent.removeFirst()
+        recent[recentNext] = frequency
+        recentNext = (recentNext + 1) % MEDIAN_OF
+        if (recentSize < MEDIAN_OF) recentSize++
         // One stray pitch, such as the pick hitting the string, does not move the needle.
-        if (recent.size >= MIN_AGREEING) {
+        if (recentSize >= MIN_AGREEING) {
             val pitch = median()
             val string = lockedString ?: GuitarString.nearestTo(pitch, a4)
             reading = TunerReading(string, pitch, string.frequency(a4)).also(::updateTuned)
@@ -63,7 +68,8 @@ class Tuner {
     }
 
     fun reset() {
-        recent.clear()
+        recentSize = 0
+        recentNext = 0
         missed = 0
         reading = null
         previous = null
@@ -82,7 +88,19 @@ class Tuner {
         }
     }
 
-    private fun median(): Double = recent.sorted()[recent.size / 2]
+    private fun median(): Double {
+        recent.copyInto(sorted, 0, 0, recentSize)
+        for (i in 1 until recentSize) {
+            val value = sorted[i]
+            var j = i - 1
+            while (j >= 0 && sorted[j] > value) {
+                sorted[j + 1] = sorted[j]
+                j--
+            }
+            sorted[j + 1] = value
+        }
+        return sorted[recentSize / 2]
+    }
 
     private companion object {
         const val MEDIAN_OF = 5

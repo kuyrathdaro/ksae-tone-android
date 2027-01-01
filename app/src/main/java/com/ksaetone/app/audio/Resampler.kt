@@ -30,25 +30,36 @@ class Resampler(inputRate: Int, outputRate: Int) {
         val divisor = gcd(inputRate, outputRate)
         up = outputRate / divisor
         down = inputRate / divisor
-        // As a fraction of the input rate, just below the lower of the two Nyquist limits.
-        val cutoff = 0.5 * min(1.0, outputRate.toDouble() / inputRate) * 0.94
-        half = ceil(ZERO_CROSSINGS / (2 * cutoff)).toInt()
-        filters = Array(up) { phase -> filter(phase.toDouble() / up, cutoff) }
-        // Silence before the first sample, so that the first output is centred on it.
-        pending = FloatArray(half + 8192)
-        pendingSize = half
-        pendingStart = -half.toLong()
+        if (up == 1 && down == 1) {
+            half = 0
+            filters = emptyArray()
+            pending = FloatArray(0)
+            pendingSize = 0
+            pendingStart = 0L
+        } else {
+            // As a fraction of the input rate, just below the lower of the two Nyquist limits.
+            val cutoff = 0.5 * min(1.0, outputRate.toDouble() / inputRate) * 0.94
+            half = ceil(ZERO_CROSSINGS / (2 * cutoff)).toInt()
+            filters = Array(up) { phase -> filter(phase.toDouble() / up, cutoff) }
+            // Silence before the first sample, so that the first output is centred on it.
+            pending = FloatArray(half + 8192)
+            pendingSize = half
+            pendingStart = -half.toLong()
+        }
     }
 
     /** Adds [count] samples and returns the output that is ready. */
     fun process(input: FloatArray, count: Int = input.size): FloatArray {
         inputCount += count
+        if (up == 1 && down == 1) return input.copyOf(count)
         return convert(input, count, Long.MAX_VALUE)
     }
 
     /** Returns the rest of the output. Call once, after the last [process]. */
-    fun finish(): FloatArray =
-        convert(FloatArray(half + 1), half + 1, (inputCount * up + down - 1) / down)
+    fun finish(): FloatArray {
+        if (up == 1 && down == 1) return FloatArray(0)
+        return convert(FloatArray(half + 1), half + 1, (inputCount * up + down - 1) / down)
+    }
 
     private fun convert(input: FloatArray, count: Int, outputLimit: Long): FloatArray {
         if (pendingSize + count > pending.size) {
@@ -91,7 +102,7 @@ class Resampler(inputRate: Int, outputRate: Int) {
     }
 
     private companion object {
-        const val ZERO_CROSSINGS = 32
+        const val ZERO_CROSSINGS = 16
 
         tailrec fun gcd(a: Int, b: Int): Int = if (b == 0) a else gcd(b, a % b)
     }
