@@ -13,7 +13,7 @@ from shapely import affinity
 from shapely.geometry import LineString, Polygon
 from shapely.ops import unary_union
 
-BACKGROUND, NOTE, PICK = "#5B1E3A", "#FFF3E6", "#F4A9A0"
+BACKGROUND, NOTE, PICK = "#1F2327", "#FFF3E6", "#F2A93B"
 ICON = 108  # an adaptive icon, of which a launcher shows about the middle 72
 MARK = 50  # the height of the logo in it
 LEGACY = {"mdpi": 48, "hdpi": 72, "xhdpi": 96, "xxhdpi": 144, "xxxhdpi": 192}

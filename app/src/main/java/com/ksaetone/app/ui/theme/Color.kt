@@ -2,9 +2,11 @@ package com.ksaetone.app.ui.theme
 
 import androidx.compose.ui.graphics.Color
 
-// The colors of the logo in art/logo.py, and the only ones in the app without a meaning.
-val Pick = Color(0xFFF4A9A0)
-val Plum = Color(0xFF5B1E3A)
+/** The app's accent, and the pick of the logo in `art/logo.py`. [Ink] is readable on it. */
+val Amber = Color(0xFFF2A93B)
+
+/** Amber in the dark, for larger areas. White text is readable on it. */
+val AmberDark = Color(0xFF5E3F12)
 
 /** A string that is in tune, or a note that is right. White symbols are readable on it. */
 val InTuneGreen = Color(0xFF1E9E5E)

@@ -16,7 +16,7 @@ import bpy
 from PIL import Image
 from shapely.geometry import Point, Polygon
 
-from logo import logo
+from logo import PICK, logo
 
 WIDTH, HEIGHT = 320, 420
 PIXELS = 4  # per unit
@@ -70,6 +70,12 @@ def posts(kind):
 
 def at(x, y, z=0.0):
     return ((x - WIDTH / 2) / 10, (HEIGHT / 2 - y) / 10, z / 10)
+
+
+def linear(color):
+    """A color such as #F2A93B, as Blender wants it."""
+    parts = (int(color[i:i + 2], 16) / 255 for i in (1, 3, 5))
+    return tuple(c / 12.92 if c <= 0.04045 else ((c + 0.055) / 1.055) ** 2.4 for c in parts)
 
 
 def material(name, color, metallic=0.0, roughness=0.4, coat=0.0, build=None):
@@ -412,6 +418,7 @@ def headstock(kind, path, scale, samples):
     bone = material("bone", (0.80, 0.70, 0.50), 0, 0.35, 0.3)
     black = material("black", (0.012, 0.011, 0.012), 0, 0.25, 0.6)
     shell = material("shell", (0.9, 0.9, 0.9), 0.15, 0.18, 1.0, pearl)
+    amber = material("amber", linear(PICK), 0, 0.25, 0.5)
     board = material("board", (0.1, 0.05, 0.03), 0, 0.5, 0.0, wood(
         (0.018, 0.009, 0.006), (0.055, 0.026, 0.016), (0.10, 0.050, 0.030), 0.7))
 
@@ -437,10 +444,12 @@ def headstock(kind, path, scale, samples):
     ivory = material("ivory", (0.95, 0.90, 0.76), 0, 0.3, 0.5)
     box(124, 334, 196, 345, -6, 6.5, ivory, 1.0)
 
-    # The app's logo in mother-of-pearl.
+    # The app's logo, with the note in mother-of-pearl and the pick in amber. The dark line around
+    # them keeps the amber apart from the maple.
     def emblem(x, y, height):
-        for shape in logo(x, y, height):
-            outline("emblem", shape, 0.75, 1, 0.1, shell)
+        for shape, inlay in zip(logo(x, y, height), (shell, amber)):
+            outline("emblem line", shape.buffer(0.8), 0.65, 1, 0.1, black)
+            outline("emblem", shape, 0.75, 1, 0.1, inlay)
 
     if kind == "acoustic":
         emblem(160, 91, 38)

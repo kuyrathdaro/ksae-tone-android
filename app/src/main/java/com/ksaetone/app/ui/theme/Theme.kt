@@ -6,17 +6,17 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.graphics.Color
 
 private val Colors = darkColorScheme(
-    primary = Pick,
+    primary = Amber,
     onPrimary = Ink,
-    primaryContainer = Plum,
+    primaryContainer = AmberDark,
     onPrimaryContainer = Color.White,
     secondary = Color.White,
     onSecondary = Ink,
-    secondaryContainer = Plum,
+    secondaryContainer = AmberDark,
     onSecondaryContainer = Color.White,
-    tertiary = Pick,
+    tertiary = Amber,
     onTertiary = Ink,
-    tertiaryContainer = Plum,
+    tertiaryContainer = AmberDark,
     onTertiaryContainer = Color.White,
     background = Ink,
     onBackground = Color.White,
