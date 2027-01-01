@@ -63,13 +63,14 @@ private const val STEP_MILLIS = 50
  * holds them in cents, newest first, with null where nothing was heard.
  *
  * Everything ends at [height], where the headstock starts. A circle on the line names the string
- * to reach, which is [target]. [hint] shows below the invitation to play.
+ * to reach, which is [target], by its note in [tuning]. [hint] shows below the invitation to play.
  */
 @Composable
 fun PitchDisplay(
     reading: TunerReading?,
     trail: List<Float?>,
     target: GuitarString?,
+    tuning: Tuning,
     hint: String?,
     height: Dp,
     modifier: Modifier = Modifier,
@@ -123,8 +124,8 @@ fun PitchDisplay(
     val sharp = remember(measurer, typography.titleLarge) {
         measurer.measure("\u266F", typography.titleLarge)
     }
-    val noteText = remember(measurer, target, numberStyle) {
-        target?.let { measurer.measure(noteName(it), numberStyle) }
+    val noteText = remember(measurer, target, tuning, numberStyle) {
+        target?.let { measurer.measure(noteName(it, tuning), numberStyle) }
     }
     val hintText = remember(measurer, hint, typography.bodyMedium) {
         hint?.let { measurer.measure(it, typography.bodyMedium) }
@@ -358,10 +359,10 @@ private fun DrawScope.drawLabel(
 }
 
 /** The letter with its octave raised, such as E with a small 4. */
-private fun noteName(string: GuitarString) = buildAnnotatedString {
-    append(string.letter)
+private fun noteName(string: GuitarString, tuning: Tuning) = buildAnnotatedString {
+    append(tuning.letter(string))
     withStyle(SpanStyle(fontSize = 0.7.em, baselineShift = BaselineShift.Superscript)) {
-        append("${string.octave}")
+        append("${tuning.octave(string)}")
     }
 }
 

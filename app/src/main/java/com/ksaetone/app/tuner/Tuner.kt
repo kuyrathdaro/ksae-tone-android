@@ -31,6 +31,14 @@ class Tuner {
             reset()
         }
 
+    /** The notes that the strings should have. */
+    var tuning: Tuning = Tuning.Standard
+        set(value) {
+            field = value
+            tuned = emptySet()
+            reset()
+        }
+
     /** The strings that have been in tune for a moment and not heard out of tune since. */
     var tuned: Set<GuitarString> = emptySet()
 
@@ -61,8 +69,8 @@ class Tuner {
         // One stray pitch, such as the pick hitting the string, does not move the needle.
         if (recentSize >= MIN_AGREEING) {
             val pitch = median()
-            val string = lockedString ?: GuitarString.nearestTo(pitch, a4)
-            reading = TunerReading(string, pitch, string.frequency(a4)).also(::updateTuned)
+            val string = lockedString ?: tuning.nearestTo(pitch, a4)
+            reading = TunerReading(string, pitch, tuning.frequency(string, a4)).also(::updateTuned)
         }
         return reading
     }

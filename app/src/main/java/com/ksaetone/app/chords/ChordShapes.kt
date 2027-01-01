@@ -1,7 +1,9 @@
 package com.ksaetone.app.chords
 
-/** The open strings in standard tuning as MIDI notes, thickest first. */
-val STANDARD_STRINGS = listOf(40, 45, 50, 55, 59, 64)
+import com.ksaetone.app.tuner.Tuning
+
+/** The open strings that the shapes are made for, as MIDI notes, thickest first. */
+val STANDARD_STRINGS = Tuning.Standard.notes
 
 /** A string that is not played. */
 const val MUTED = -1

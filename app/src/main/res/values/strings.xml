@@ -37,6 +37,7 @@
     <string name="chords_check">Check how you play the chord</string>
     <string name="chords_stop">Stop listening</string>
     <string name="chords_listening">Listening…</string>
+    <string name="chords_other_tuning">Shapes for standard tuning. Yours is %1$s.</string>
     <string name="chords_strum">Strum the chord once</string>
     <string name="chords_strum_help">Let it ring for a second. Tune your guitar first.</string>
     <string name="chords_strum_again">All its notes are there. Strum again to check once more.</string>
@@ -63,6 +64,9 @@
     <string name="tuner_pegs_in_line">6-in-line</string>
     <string name="tuner_guitar">Guitar 6-string</string>
     <string name="tuner_standard">Standard</string>
+    <string name="tuner_drop_d">Drop D</string>
+    <string name="tuner_half_step_down">Half step down</string>
+    <string name="tuner_open_g">Open G</string>
     <string name="tuner_play_a_string">Play a string</string>
     <string name="tuner_in_tune">In tune</string>
     <string name="tuner_tune_up">Tune up</string>
@@ -79,7 +83,7 @@
     <string name="settings">Settings</string>
     <string name="settings_general">General</string>
     <string name="tuner_tuning">Tuning</string>
-    <string name="tuner_tuning_value">Guitar · Standard</string>
+    <string name="tuner_tuning_value">Guitar · %1$s</string>
     <string name="tuner_chime">\"In tune\" sound</string>
     <string name="tuner_calibrate">Calibrate</string>
     <string name="tuner_calibrate_value">%1$d Hz</string>

@@ -82,11 +82,17 @@ fun ChordLibraryScreen(
     var isListening by remember { mutableStateOf(false) }
     var strum by remember { mutableStateOf<Strum?>(null) }
     val shown by rememberUpdatedState(chord to pages.current)
+    // The shapes do not fit if only some strings are moved, so they count as standard.
+    val shift by rememberUpdatedState(settings.tuning.shift ?: 0)
     val microphone = if (isListening) {
         LaunchedEffect(Unit) { onSound() }
         @SuppressLint("MissingPermission") // rememberMicrophone checks it.
         rememberMicrophone {
-            listen(settings.a4) { strum = Strum(shown.first, shown.second, it) }
+            listen(settings.a4) { notes ->
+                // The shapes name the notes as if the guitar was in standard tuning.
+                val named = DoubleArray(12) { notes[Math.floorMod(it + shift, 12)] }
+                strum = Strum(shown.first, shown.second, named)
+            }
         }
     } else {
         null
@@ -114,11 +120,13 @@ fun ChordLibraryScreen(
                             fontWeight = FontWeight.Bold,
                             style = MaterialTheme.typography.headlineLarge,
                         )
+                        TuningNotice(settings.tuning)
                     } else {
                         ChordPicker(
                             stringResource(R.string.chords_library),
                             chord,
                             onChordChange,
+                            settings.tuning,
                             settings.chordLevel,
                             onLevelChange = {
                                 settings.chordLevel = it
@@ -148,7 +156,7 @@ fun ChordLibraryScreen(
                                 onSound()
                                 sound?.cancel()
                                 val notes = pages.current.notes().filterNotNull()
-                                    .map { noteFrequency(it, settings.a4) }
+                                    .map { noteFrequency(it + shift, settings.a4) }
                                 sound = scope.launch { playStrum(notes) }
                             },
                             onCheck = {

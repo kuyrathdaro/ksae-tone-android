@@ -161,11 +161,13 @@ internal fun GuitarType.turnsUp(string: GuitarString, tighten: Boolean): Boolean
 /**
  * A guitar headstock seen from the front. The string of [reading] lights up in white, and in green
  * when it is in tune. Until then, its peg turns and an arrow runs around it the same way. [locked]
- * has a white letter, and each string in [tuned] has a check mark.
+ * has a white letter, and each string in [tuned] has a check mark. The letters are the notes of
+ * [tuning].
  */
 @Composable
 fun Headstock(
     type: GuitarType,
+    tuning: Tuning,
     reading: TunerReading?,
     locked: GuitarString?,
     tuned: Set<GuitarString>,
@@ -213,8 +215,9 @@ fun Headstock(
                 val place = type.placeOf(string)
                 val left = minOf(place.letter.x, place.peg.x) - type.letterSize / 2
                 val width = maxOf(place.letter.x, place.peg.x) + type.letterSize / 2 - left
+                val letter = tuning.letter(string)
                 val description =
-                    stringResource(R.string.tuner_string, string.number, string.letter)
+                    stringResource(R.string.tuner_string, string.number, letter)
                 Box(
                     Modifier
                         .absoluteOffset(unit * left, unit * (place.post.y - type.pegSpacing / 2))
@@ -235,10 +238,11 @@ fun Headstock(
                     },
                 ) {
                     val letterSize = Modifier.size(unit * type.letterSize).clearAndSetSemantics {}
+                    val fontScale = if (letter.length > 1) 0.35f else 0.42f
                     Letter(
-                        string.letter,
+                        letter,
                         // Sized with the headstock, so that it fits its circle on any screen.
-                        with(LocalDensity.current) { (unit * type.letterSize * 0.42f).toSp() },
+                        with(LocalDensity.current) { (unit * type.letterSize * fontScale).toSp() },
                         highlight(string),
                         isLocked = string == locked,
                         letterSize,
@@ -365,6 +369,8 @@ private fun Letter(
                 fontSize = textSize,
                 lineHeight = textSize,
                 fontWeight = FontWeight.Bold,
+                maxLines = 1,
+                softWrap = false,
             )
         }
     }

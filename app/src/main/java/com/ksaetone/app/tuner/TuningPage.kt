@@ -43,7 +43,7 @@ import com.ksaetone.app.ui.theme.KsaeToneTheme
 
 /** Shows the instrument with its tuning, and opens the page to choose them. */
 @Composable
-fun TuningButton(onClick: () -> Unit, modifier: Modifier = Modifier) {
+fun TuningButton(tuning: Tuning, onClick: () -> Unit, modifier: Modifier = Modifier) {
     Column(
         modifier
             .clip(MaterialTheme.shapes.small)
@@ -72,18 +72,20 @@ fun TuningButton(onClick: () -> Unit, modifier: Modifier = Modifier) {
             )
         }
         Text(
-            stringResource(R.string.tuner_standard),
+            stringResource(tuning.label),
             style = MaterialTheme.typography.bodyMedium,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
     }
 }
 
-/** Chooses the headstock and the tuning. [onDone] leaves the page. */
+/** Chooses the headstock and the tuning. Choosing a tuning, or [onDone], leaves the page. */
 @Composable
 fun TuningPage(
     type: GuitarType,
     onTypeChange: (GuitarType) -> Unit,
+    tuning: Tuning,
+    onTuningChange: (Tuning) -> Unit,
     onDone: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
@@ -96,8 +98,14 @@ fun TuningPage(
                 HeadstockChoice(choice, choice == type, onClick = { onTypeChange(choice) })
             }
         }
-        // The only tuning so far. Others need their own notes in GuitarString.
-        StandardTuning(onDone)
+        Column(Modifier.selectableGroup()) {
+            for (choice in Tuning.entries) {
+                TuningChoice(choice, choice == tuning) {
+                    onTuningChange(choice)
+                    onDone()
+                }
+            }
+        }
     }
 }
 
@@ -135,12 +143,12 @@ private fun HeadstockChoice(type: GuitarType, isSelected: Boolean, onClick: () -
 }
 
 @Composable
-private fun StandardTuning(onClick: () -> Unit) {
+private fun TuningChoice(tuning: Tuning, isSelected: Boolean, onClick: () -> Unit) {
     val colors = MaterialTheme.colorScheme
     Column(
         Modifier
             .fillMaxWidth()
-            .selectable(selected = true, role = Role.RadioButton, onClick = onClick)
+            .selectable(isSelected, role = Role.RadioButton, onClick = onClick)
             .padding(start = 16.dp, top = 12.dp, end = 16.dp),
     ) {
         Row(
@@ -154,24 +162,22 @@ private fun StandardTuning(onClick: () -> Unit) {
                 verticalArrangement = Arrangement.spacedBy(8.dp),
                 itemVerticalAlignment = Alignment.CenterVertically,
             ) {
-                Column(Modifier.padding(end = 12.dp)) {
-                    Text(
-                        stringResource(R.string.tuner_guitar),
-                        style = MaterialTheme.typography.titleMedium,
-                    )
-                    Text(
-                        stringResource(R.string.tuner_standard),
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-                }
+                Text(
+                    stringResource(tuning.label),
+                    Modifier.padding(end = 12.dp),
+                    style = MaterialTheme.typography.titleMedium,
+                )
                 Row(horizontalArrangement = Arrangement.spacedBy(3.dp)) {
-                    for (string in GuitarString.entries) Note(string)
+                    for (string in GuitarString.entries) {
+                        Note("${tuning.letter(string)}${tuning.octave(string)}")
+                    }
                 }
             }
             Canvas(Modifier.size(24.dp)) {
-                drawCircle(colors.primary)
-                drawCheck(center, size.width / 2, colors.onPrimary)
+                if (isSelected) {
+                    drawCircle(colors.primary)
+                    drawCheck(center, size.width / 2, colors.onPrimary)
+                }
             }
         }
         Box(
@@ -179,15 +185,15 @@ private fun StandardTuning(onClick: () -> Unit) {
                 .padding(top = 12.dp)
                 .fillMaxWidth()
                 .height(2.dp)
-                .background(colors.primary)
+                .background(if (isSelected) colors.primary else colors.outlineVariant)
         )
     }
 }
 
 @Composable
-private fun Note(string: GuitarString) {
+private fun Note(name: String) {
     Text(
-        "${string.letter}${string.octave}",
+        name,
         Modifier
             .background(
                 MaterialTheme.colorScheme.surfaceVariant,
@@ -228,6 +234,14 @@ internal fun TunerPage(
 @Composable
 private fun TuningPagePreview() {
     KsaeToneTheme {
-        Surface { TuningPage(GuitarType.Acoustic, onTypeChange = {}, onDone = {}) }
+        Surface {
+            TuningPage(
+                GuitarType.Acoustic,
+                onTypeChange = {},
+                tuning = Tuning.Standard,
+                onTuningChange = {},
+                onDone = {},
+            )
+        }
     }
 }
