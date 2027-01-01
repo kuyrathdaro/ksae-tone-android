@@ -7,11 +7,13 @@ import android.content.pm.PackageManager
 import android.net.Uri
 import android.provider.Settings
 import android.util.Log
+import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.annotation.RequiresPermission
 import androidx.annotation.StringRes
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -24,11 +26,9 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
+import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.SegmentedButton
-import androidx.compose.material3.SegmentedButtonDefaults
-import androidx.compose.material3.SingleChoiceSegmentedButtonRow
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
@@ -45,10 +45,9 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.keepScreenOn
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.semantics.clearAndSetSemantics
-import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextDirection
 import androidx.compose.ui.tooling.preview.Preview
@@ -70,9 +69,12 @@ import com.plengchords.app.tuner.Headstock
 import com.plengchords.app.tuner.PitchDetector
 import com.plengchords.app.tuner.PitchDisplay
 import com.plengchords.app.tuner.STANDARD_A4
+import com.plengchords.app.tuner.SettingsPage
 import com.plengchords.app.tuner.TRAIL_LENGTH
 import com.plengchords.app.tuner.Tuner
 import com.plengchords.app.tuner.TunerReading
+import com.plengchords.app.tuner.TuningButton
+import com.plengchords.app.tuner.TuningPage
 import com.plengchords.app.tuner.centsBetween
 import com.plengchords.app.tuner.headstockUnit
 import com.plengchords.app.ui.theme.TunerTheme
@@ -112,13 +114,20 @@ fun TunerScreen(canAskAgain: () -> Boolean, modifier: Modifier = Modifier) {
 
     val tuner = remember { Tuner() }
     var locked by rememberSaveable { mutableStateOf<GuitarString?>(null) }
-    var type by rememberSaveable { mutableStateOf(GuitarType.Acoustic) }
+    val settings = remember { context.getSharedPreferences("tuner", Context.MODE_PRIVATE) }
+    var type by remember {
+        val saved = settings.getString(TYPE_SETTING, null)
+        mutableStateOf(GuitarType.entries.find { it.name == saved } ?: GuitarType.Acoustic)
+    }
     var tuned by rememberSaveable { mutableStateOf(emptySet<GuitarString>()) }
     var reading by remember { mutableStateOf<TunerReading?>(null) }
     var trail by remember { mutableStateOf(emptyList<Float?>()) }
 
-    val settings = remember { context.getSharedPreferences("tuner", Context.MODE_PRIVATE) }
     var a4 by remember { mutableIntStateOf(settings.getInt(A4_SETTING, STANDARD_A4)) }
+    var hasChime by remember { mutableStateOf(settings.getBoolean(CHIME_SETTING, true)) }
+    var isInSettings by rememberSaveable { mutableStateOf(false) }
+    var isChoosingTuning by rememberSaveable { mutableStateOf(false) }
+    val isTuning = !isInSettings && !isChoosingTuning
     val scope = rememberCoroutineScope()
     var sound by remember { mutableStateOf<Job?>(null) }
     fun choose(string: GuitarString?) {
@@ -129,7 +138,9 @@ fun TunerScreen(canAskAgain: () -> Boolean, modifier: Modifier = Modifier) {
         sound?.cancel()
     }
 
-    LaunchedEffect(lifecycle, attempt) {
+    LaunchedEffect(lifecycle, attempt, isTuning) {
+        // The other pages do not need the microphone.
+        if (!isTuning) return@LaunchedEffect
         lifecycle.repeatOnLifecycle(Lifecycle.State.RESUMED) {
             // Checked on every return, because the user may come back from the settings.
             val granted = ContextCompat.checkSelfPermission(
@@ -153,7 +164,7 @@ fun TunerScreen(canAskAgain: () -> Boolean, modifier: Modifier = Modifier) {
                                 trail = (listOf(newest) + trail).take(TRAIL_LENGTH)
                             }
                             if ((tuner.tuned - tuned).isNotEmpty()) {
-                                sound = scope.launch { playChime() }
+                                if (hasChime) sound = scope.launch { playChime() }
                             }
                             tuned = tuner.tuned
                         }
@@ -171,7 +182,40 @@ fun TunerScreen(canAskAgain: () -> Boolean, modifier: Modifier = Modifier) {
         }
     }
 
+    BackHandler(enabled = !isTuning) {
+        if (isChoosingTuning) isChoosingTuning = false else isInSettings = false
+    }
+
     when {
+        isChoosingTuning -> TuningPage(
+            type = type,
+            onTypeChange = {
+                // Another headstock means another guitar.
+                if (it != type) tuned = emptySet()
+                type = it
+                settings.edit { putString(TYPE_SETTING, it.name) }
+            },
+            onDone = { isChoosingTuning = false },
+            modifier = modifier,
+        )
+
+        isInSettings -> SettingsPage(
+            a4 = a4,
+            hasChime = hasChime,
+            onTuningClick = { isChoosingTuning = true },
+            onA4Change = {
+                a4 = it
+                tuned = emptySet()
+                settings.edit { putInt(A4_SETTING, it) }
+            },
+            onChimeChange = {
+                hasChime = it
+                settings.edit { putBoolean(CHIME_SETTING, it) }
+            },
+            onBack = { isInSettings = false },
+            modifier = modifier,
+        )
+
         access == MicrophoneAccess.Unknown -> Unit
 
         access == MicrophoneAccess.Needed -> Notice(
@@ -212,22 +256,8 @@ fun TunerScreen(canAskAgain: () -> Boolean, modifier: Modifier = Modifier) {
             onAutoChange = { auto ->
                 choose(if (auto) null else reading?.string ?: GuitarString.LowE)
             },
-            onA4Change = {
-                a4 = it
-                tuner.a4 = it
-                tuned = emptySet()
-                reading = null
-                trail = emptyList()
-                settings.edit { putInt(A4_SETTING, it) }
-            },
-            onTypeChange = {
-                // Another headstock means another guitar.
-                if (it != type) {
-                    tuned = emptySet()
-                    tuner.tuned = tuned
-                }
-                type = it
-            },
+            onTuningClick = { isChoosingTuning = true },
+            onSettingsClick = { isInSettings = true },
             // Tuning takes both hands, so the screen should not go dark.
             modifier = modifier.keepScreenOn(),
         )
@@ -242,9 +272,8 @@ private fun trailPoint(reading: TunerReading, pitch: Double?): Float {
 }
 
 private const val A4_SETTING = "a4"
-
-/** Covers the tunings in common use, such as 432 and 442 Hz. */
-private val A4_RANGE = 430..450
+private const val CHIME_SETTING = "chime"
+private const val TYPE_SETTING = "guitar"
 
 /** Shorter screens scroll, so that the pegs stay large enough to tap. */
 private val SHORT_SCREEN = 540.dp
@@ -291,8 +320,8 @@ fun TunerContent(
     a4: Int,
     onPegClick: (GuitarString) -> Unit,
     onAutoChange: (Boolean) -> Unit,
-    onA4Change: (Int) -> Unit,
-    onTypeChange: (GuitarType) -> Unit,
+    onTuningClick: () -> Unit,
+    onSettingsClick: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val headstock = @Composable { headstockModifier: Modifier ->
@@ -310,12 +339,18 @@ fun TunerContent(
     }
     val header = @Composable {
         Row(
-            Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp),
-            horizontalArrangement = Arrangement.spacedBy(16.dp),
+            Modifier.fillMaxWidth().padding(start = 8.dp, top = 8.dp, end = 4.dp, bottom = 4.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            TypeChoice(type, onTypeChange, Modifier.weight(1f))
+            // The box keeps the area that reacts to a tap as wide as the text.
+            Box(Modifier.weight(1f)) { TuningButton(onTuningClick) }
             AutoSwitch(locked == null, onAutoChange)
+            IconButton(onSettingsClick) {
+                Icon(
+                    painterResource(R.drawable.ic_settings),
+                    stringResource(R.string.tuner_settings),
+                )
+            }
         }
     }
     val heard = reading?.frequency
@@ -329,14 +364,7 @@ fun TunerContent(
                 ) {
                     header()
                     display(150.dp, Modifier.fillMaxWidth().height(150.dp))
-                    Row(
-                        Modifier.fillMaxWidth().padding(16.dp),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        Frequency(heard, target)
-                        ReferencePitch(a4, onA4Change)
-                    }
+                    Frequency(heard, target, Modifier.padding(16.dp))
                 }
                 headstock(Modifier.weight(1f).fillMaxHeight().padding(top = 8.dp))
             }
@@ -353,7 +381,6 @@ fun TunerContent(
                     headstock(Modifier.fillMaxSize().padding(top = top))
                     display(top + unit * HEADSTOCK_TOP, Modifier.fillMaxSize())
                     Frequency(heard, target, Modifier.align(Alignment.BottomStart).padding(16.dp))
-                    ReferencePitch(a4, onA4Change, Modifier.align(Alignment.BottomEnd))
                 }
             }
         }
@@ -388,57 +415,6 @@ private fun AutoSwitch(isAuto: Boolean, onAutoChange: (Boolean) -> Unit) {
     }
 }
 
-@Composable
-private fun ReferencePitch(a4: Int, onA4Change: (Int) -> Unit, modifier: Modifier = Modifier) {
-    Column(modifier, horizontalAlignment = Alignment.CenterHorizontally) {
-        Text(
-            stringResource(R.string.tuner_reference, a4),
-            style = MaterialTheme.typography.bodySmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-        )
-        Row {
-            PitchStep("\u2212", R.string.tuner_reference_lower, a4 - 1, onA4Change)
-            PitchStep("+", R.string.tuner_reference_raise, a4 + 1, onA4Change)
-        }
-    }
-}
-
-@Composable
-private fun PitchStep(
-    sign: String,
-    @StringRes label: Int,
-    newA4: Int,
-    onA4Change: (Int) -> Unit,
-) {
-    val description = stringResource(label)
-    IconButton(onClick = { onA4Change(newA4) }, enabled = newA4 in A4_RANGE) {
-        Text(
-            sign,
-            style = MaterialTheme.typography.titleLarge,
-            modifier = Modifier.clearAndSetSemantics { contentDescription = description },
-        )
-    }
-}
-
-@Composable
-private fun TypeChoice(
-    type: GuitarType,
-    onTypeChange: (GuitarType) -> Unit,
-    modifier: Modifier = Modifier,
-) {
-    SingleChoiceSegmentedButtonRow(modifier) {
-        GuitarType.entries.forEachIndexed { index, choice ->
-            SegmentedButton(
-                selected = choice == type,
-                onClick = { onTypeChange(choice) },
-                shape = SegmentedButtonDefaults.itemShape(index, GuitarType.entries.size),
-            ) {
-                Text(stringResource(choice.label), maxLines = 1, softWrap = false)
-            }
-        }
-    }
-}
-
 @Preview(showBackground = true)
 @Composable
 private fun TunerAcousticPreview() {
@@ -453,8 +429,8 @@ private fun TunerAcousticPreview() {
                 a4 = STANDARD_A4,
                 onPegClick = {},
                 onAutoChange = {},
-                onA4Change = {},
-                onTypeChange = {},
+                onTuningClick = {},
+                onSettingsClick = {},
             )
         }
     }
@@ -474,8 +450,8 @@ private fun TunerElectricPreview() {
                 a4 = STANDARD_A4,
                 onPegClick = {},
                 onAutoChange = {},
-                onA4Change = {},
-                onTypeChange = {},
+                onTuningClick = {},
+                onSettingsClick = {},
             )
         }
     }

@@ -19,6 +19,10 @@
     <string name="tuner_try_again">Try again</string>
     <string name="tuner_acoustic">Acoustic</string>
     <string name="tuner_electric">Electric</string>
+    <string name="tuner_pegs_both_sides">3+3</string>
+    <string name="tuner_pegs_in_line">6-in-line</string>
+    <string name="tuner_guitar">Guitar 6-string</string>
+    <string name="tuner_standard">Standard</string>
     <string name="tuner_play_a_string">Play a string</string>
     <string name="tuner_in_tune">In tune</string>
     <string name="tuner_tune_up">Tune up</string>
@@ -30,6 +34,17 @@
     <string name="tuner_auto_hint">or tap a peg to choose a string</string>
     <string name="tuner_heard">%1$.1f Hz</string>
     <string name="tuner_target">Target %1$.1f Hz</string>
+    <string name="tuner_back">Back</string>
+    <string name="tuner_select_tuning">Select tuning</string>
+    <string name="tuner_settings">Settings</string>
+    <string name="tuner_settings_general">General</string>
+    <string name="tuner_tuning">Tuning</string>
+    <string name="tuner_tuning_value">Guitar · Standard</string>
+    <string name="tuner_chime">\"In tune\" sound</string>
+    <string name="tuner_calibrate">Calibrate</string>
+    <string name="tuner_calibrate_value">%1$d Hz</string>
+    <string name="tuner_calibrate_help">Most music uses 440 Hz. Change it only to match a piano, a band or a recording.</string>
+    <string name="tuner_done">Done</string>
     <string name="tuner_reference">A4 = %1$d Hz</string>
     <string name="tuner_reference_lower">Lower the reference pitch</string>
     <string name="tuner_reference_raise">Raise the reference pitch</string>
