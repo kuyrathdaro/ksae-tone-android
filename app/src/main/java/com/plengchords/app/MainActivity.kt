@@ -11,6 +11,7 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.activity.viewModels
 import androidx.annotation.DrawableRes
 import androidx.annotation.StringRes
+import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.Icon
@@ -19,6 +20,7 @@ import androidx.compose.material3.NavigationBarItem
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -26,7 +28,9 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
+import androidx.core.view.WindowCompat
 import com.plengchords.app.ui.theme.PlengChordsTheme
+import com.plengchords.app.ui.theme.TunerTheme
 
 class MainActivity : ComponentActivity() {
     private val viewModel: SongViewModel by viewModels()
@@ -41,39 +45,51 @@ class MainActivity : ComponentActivity() {
                 ) { uri -> uri?.let(viewModel::open) }
                 var tab by rememberSaveable { mutableStateOf(Tab.Song) }
                 BackHandler(enabled = tab != Tab.Song) { tab = Tab.Song }
-                Scaffold(
-                    modifier = Modifier.fillMaxSize(),
-                    bottomBar = {
-                        TabBar(tab) {
-                            // The tuner would hear the song instead of the guitar.
-                            if (it == Tab.Tuner) viewModel.pause()
-                            tab = it
-                        }
-                    },
-                ) { innerPadding ->
-                    val modifier = Modifier.padding(innerPadding)
-                    when (tab) {
-                        Tab.Song -> SongScreen(
-                            state = viewModel.state,
-                            isPlaying = viewModel.isPlaying,
-                            position = { viewModel.positionSeconds },
-                            onChooseSong = { picker.launch(arrayOf("audio/*")) },
-                            onTogglePlay = viewModel::togglePlay,
-                            onSeek = viewModel::seekTo,
-                            modifier = modifier,
-                        )
+                val isTuner = tab == Tab.Tuner
+                SystemBarIcons(isLight = isTuner || isSystemInDarkTheme())
+                TunerTheme(isTuner) {
+                    Scaffold(
+                        modifier = Modifier.fillMaxSize(),
+                        bottomBar = {
+                            TabBar(tab) {
+                                // The tuner would hear the song instead of the guitar.
+                                if (it == Tab.Tuner) viewModel.pause()
+                                tab = it
+                            }
+                        },
+                    ) { innerPadding ->
+                        val modifier = Modifier.padding(innerPadding)
+                        when (tab) {
+                            Tab.Song -> SongScreen(
+                                state = viewModel.state,
+                                isPlaying = viewModel.isPlaying,
+                                position = { viewModel.positionSeconds },
+                                onChooseSong = { picker.launch(arrayOf("audio/*")) },
+                                onTogglePlay = viewModel::togglePlay,
+                                onSeek = viewModel::seekTo,
+                                modifier = modifier,
+                            )
 
-                        Tab.Tuner -> TunerScreen(
-                            canAskAgain = {
-                                shouldShowRequestPermissionRationale(
-                                    Manifest.permission.RECORD_AUDIO
-                                )
-                            },
-                            modifier = modifier,
-                        )
+                            Tab.Tuner -> TunerScreen(
+                                canAskAgain = {
+                                    shouldShowRequestPermissionRationale(
+                                        Manifest.permission.RECORD_AUDIO
+                                    )
+                                },
+                                modifier = modifier,
+                            )
+                        }
                     }
                 }
             }
+        }
+    }
+
+    @Composable
+    private fun SystemBarIcons(isLight: Boolean) = SideEffect {
+        WindowCompat.getInsetsController(window, window.decorView).apply {
+            isAppearanceLightStatusBars = !isLight
+            isAppearanceLightNavigationBars = !isLight
         }
     }
 

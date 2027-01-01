@@ -56,3 +56,28 @@ fun PlengChordsTheme(
         content = content
     )
 }
+
+private val TunerColorScheme = darkColorScheme(
+    primary = Mist,
+    onPrimary = Ink,
+    secondary = Mist,
+    secondaryContainer = InkControl,
+    onSecondaryContainer = Mist,
+    background = Ink,
+    onBackground = Mist,
+    surface = Ink,
+    onSurface = Mist,
+    surfaceVariant = InkControl,
+    onSurfaceVariant = MistDim,
+    surfaceContainer = InkRaised,
+    surfaceContainerHighest = InkControl,
+    outline = MistDim,
+    outlineVariant = InkLine,
+)
+
+/** The colors of the tuner while [isTuner], and those around it otherwise. */
+@Composable
+fun TunerTheme(isTuner: Boolean = true, content: @Composable () -> Unit) {
+    val colorScheme = if (isTuner) TunerColorScheme else MaterialTheme.colorScheme
+    MaterialTheme(colorScheme, typography = Typography, content = content)
+}

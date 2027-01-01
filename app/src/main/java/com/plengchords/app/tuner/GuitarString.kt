@@ -19,6 +19,9 @@ enum class GuitarString(val number: Int, val letter: String, private val midiNot
     /** In Hz, when the A above middle C is at [a4] Hz. */
     fun frequency(a4: Int = STANDARD_A4): Double = a4 * 2.0.pow((midiNote - 69) / 12.0)
 
+    /** Tells strings with the same letter apart: the thickest is E2, the thinnest E4. */
+    val octave: Int get() = midiNote / 12 - 1
+
     companion object {
         fun nearestTo(frequency: Double, a4: Int = STANDARD_A4): GuitarString =
             entries.minBy { abs(centsBetween(it.frequency(a4), frequency)) }

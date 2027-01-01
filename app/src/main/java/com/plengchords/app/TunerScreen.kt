@@ -15,14 +15,11 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.verticalScroll
@@ -32,6 +29,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.SegmentedButton
 import androidx.compose.material3.SegmentedButtonDefaults
 import androidx.compose.material3.SingleChoiceSegmentedButtonRow
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -48,15 +46,13 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.keepScreenOn
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.ui.semantics.liveRegion
-import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextDirection
 import androidx.compose.ui.tooling.preview.Preview
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.core.content.ContextCompat
 import androidx.core.content.edit
@@ -69,6 +65,7 @@ import com.plengchords.app.audio.playChime
 import com.plengchords.app.audio.playReferenceTone
 import com.plengchords.app.tuner.GuitarString
 import com.plengchords.app.tuner.GuitarType
+import com.plengchords.app.tuner.HEADSTOCK_TOP
 import com.plengchords.app.tuner.Headstock
 import com.plengchords.app.tuner.PitchDetector
 import com.plengchords.app.tuner.PitchDisplay
@@ -76,8 +73,11 @@ import com.plengchords.app.tuner.STANDARD_A4
 import com.plengchords.app.tuner.TRAIL_LENGTH
 import com.plengchords.app.tuner.Tuner
 import com.plengchords.app.tuner.TunerReading
-import com.plengchords.app.ui.theme.PlengChordsTheme
+import com.plengchords.app.tuner.centsBetween
+import com.plengchords.app.tuner.headstockUnit
+import com.plengchords.app.ui.theme.TunerTheme
 import java.io.IOException
+import kotlin.math.abs
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.conflate
@@ -147,7 +147,7 @@ fun TunerScreen(canAskAgain: () -> Boolean, modifier: Modifier = Modifier) {
                         // The microphone also hears the app's own sounds.
                         if (sound?.isActive != true) {
                             reading = tuner.add(pitch)
-                            val newest = reading?.cents?.toFloat()
+                            val newest = reading?.let { trailPoint(it, pitch) }
                             // Once the old trail has run out there is nothing left to move.
                             if (newest != null || trail.any { it != null }) {
                                 trail = (listOf(newest) + trail).take(TRAIL_LENGTH)
@@ -234,13 +234,20 @@ fun TunerScreen(canAskAgain: () -> Boolean, modifier: Modifier = Modifier) {
     }
 }
 
+/** The pitch before it is steadied, so that the trail trembles with the string. */
+private fun trailPoint(reading: TunerReading, pitch: Double?): Float {
+    val heard = pitch?.let { centsBetween(reading.target, it) }
+    // A stray pitch would draw a spike.
+    return (heard?.takeIf { abs(it - reading.cents) < 20 } ?: reading.cents).toFloat()
+}
+
 private const val A4_SETTING = "a4"
 
 /** Covers the tunings in common use, such as 432 and 442 Hz. */
 private val A4_RANGE = 430..450
 
 /** Shorter screens scroll, so that the pegs stay large enough to tap. */
-private val SHORT_SCREEN = 560.dp
+private val SHORT_SCREEN = 540.dp
 
 /** Calls [onPitch] about twenty times a second until cancelled. */
 @RequiresPermission(Manifest.permission.RECORD_AUDIO)
@@ -288,123 +295,111 @@ fun TunerContent(
     onTypeChange: (GuitarType) -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    BoxWithConstraints(modifier.fillMaxSize().padding(16.dp)) {
-        val height = maxHeight
-        val target = reading?.target ?: locked?.frequency(a4)
-        if (maxWidth > height) {
-            Row(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
-                Column(
-                    Modifier.weight(1f).fillMaxHeight().verticalScroll(rememberScrollState()),
-                    verticalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterVertically),
-                    horizontalAlignment = Alignment.CenterHorizontally,
-                ) {
-                    Reading(reading, trail, target, Modifier.height(110.dp))
-                    Hint(locked)
-                    ModeAndPitch(locked == null, a4, onAutoChange, onA4Change)
-                    TypeChoice(type, onTypeChange)
-                }
-                Headstock(
-                    type,
-                    reading,
-                    locked,
-                    tuned,
-                    onPegClick,
-                    Modifier.weight(1f).fillMaxHeight(),
-                )
-            }
-        } else {
-            val isShort = height < SHORT_SCREEN
-            Column(
-                if (isShort) Modifier.verticalScroll(rememberScrollState()) else Modifier,
-                verticalArrangement = Arrangement.spacedBy(8.dp),
-                horizontalAlignment = Alignment.CenterHorizontally,
-            ) {
-                Reading(reading, trail, target, Modifier.height(if (isShort) 110.dp else 150.dp))
-                Headstock(
-                    type,
-                    reading,
-                    locked,
-                    tuned,
-                    onPegClick,
-                    (if (isShort) Modifier.height(280.dp) else Modifier.weight(1f)).fillMaxWidth(),
-                )
-                Hint(locked)
-                ModeAndPitch(locked == null, a4, onAutoChange, onA4Change)
-                TypeChoice(type, onTypeChange)
-            }
-        }
+    val headstock = @Composable { headstockModifier: Modifier ->
+        Headstock(type, reading, locked, tuned, onPegClick, headstockModifier)
     }
-}
-
-@Composable
-private fun Reading(
-    reading: TunerReading?,
-    trail: List<Float?>,
-    target: Double?,
-    displayModifier: Modifier,
-) {
-    Column(horizontalAlignment = Alignment.CenterHorizontally) {
-        PitchDisplay(reading, trail, displayModifier.widthIn(max = 480.dp).fillMaxWidth())
-        Text(
-            stringResource(
-                when {
-                    reading == null -> R.string.tuner_play_a_string
-                    reading.isInTune -> R.string.tuner_in_tune
-                    reading.cents < 0 -> R.string.tuner_too_low
-                    else -> R.string.tuner_too_high
-                }
-            ),
-            style = MaterialTheme.typography.titleLarge,
-            textAlign = TextAlign.Center,
-            modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
-        )
-        // Kept while empty, so that the headstock does not jump.
-        Text(
-            when {
-                reading != null ->
-                    stringResource(R.string.tuner_heard, reading.frequency, reading.target)
-
-                target != null -> stringResource(R.string.tuner_target, target)
-                else -> ""
-            },
-            style = MaterialTheme.typography.titleMedium.copy(textDirection = TextDirection.Ltr),
+    val display = @Composable { height: Dp, displayModifier: Modifier ->
+        PitchDisplay(
+            reading,
+            trail,
+            target = reading?.string ?: locked,
+            hint = if (locked == null) stringResource(R.string.tuner_auto_hint) else null,
+            height,
+            displayModifier,
         )
     }
-}
-
-@Composable
-private fun Hint(locked: GuitarString?) {
-    Text(
-        if (locked == null) {
-            stringResource(R.string.tuner_auto_hint)
-        } else {
-            stringResource(R.string.tuner_manual_hint, locked.number, locked.letter)
-        },
-        style = MaterialTheme.typography.bodyMedium,
-        textAlign = TextAlign.Center,
-    )
-}
-
-@Composable
-private fun ModeAndPitch(
-    isAuto: Boolean,
-    a4: Int,
-    onAutoChange: (Boolean) -> Unit,
-    onA4Change: (Int) -> Unit,
-) {
-    Row(verticalAlignment = Alignment.CenterVertically) {
+    val header = @Composable {
         Row(
-            Modifier.toggleable(isAuto, role = Role.Switch, onValueChange = onAutoChange),
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp),
+            horizontalArrangement = Arrangement.spacedBy(16.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            Text(stringResource(R.string.tuner_auto))
-            Switch(checked = isAuto, onCheckedChange = null)
+            TypeChoice(type, onTypeChange, Modifier.weight(1f))
+            AutoSwitch(locked == null, onAutoChange)
         }
-        Spacer(Modifier.width(16.dp))
-        PitchStep("\u2212", R.string.tuner_reference_lower, a4 - 1, onA4Change)
-        Text(stringResource(R.string.tuner_reference, a4))
-        PitchStep("+", R.string.tuner_reference_raise, a4 + 1, onA4Change)
+    }
+    val heard = reading?.frequency
+    val target = reading?.target ?: locked?.frequency(a4)
+
+    BoxWithConstraints(modifier.fillMaxSize()) {
+        if (maxWidth > maxHeight) {
+            Row {
+                Column(
+                    Modifier.weight(1f).fillMaxHeight().verticalScroll(rememberScrollState())
+                ) {
+                    header()
+                    display(150.dp, Modifier.fillMaxWidth().height(150.dp))
+                    Row(
+                        Modifier.fillMaxWidth().padding(16.dp),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Frequency(heard, target)
+                        ReferencePitch(a4, onA4Change)
+                    }
+                }
+                headstock(Modifier.weight(1f).fillMaxHeight().padding(top = 8.dp))
+            }
+        } else {
+            val isShort = maxHeight < SHORT_SCREEN
+            Column(if (isShort) Modifier.verticalScroll(rememberScrollState()) else Modifier) {
+                header()
+                // The neck runs out of the screen, which leaves room for the numbers beside it.
+                BoxWithConstraints(
+                    (if (isShort) Modifier.height(460.dp) else Modifier.weight(1f)).fillMaxWidth()
+                ) {
+                    val top = if (isShort) 110.dp else 140.dp
+                    val unit = headstockUnit(maxWidth, maxHeight - top)
+                    headstock(Modifier.fillMaxSize().padding(top = top))
+                    display(top + unit * HEADSTOCK_TOP, Modifier.fillMaxSize())
+                    Frequency(heard, target, Modifier.align(Alignment.BottomStart).padding(16.dp))
+                    ReferencePitch(a4, onA4Change, Modifier.align(Alignment.BottomEnd))
+                }
+            }
+        }
+    }
+}
+
+/** The [heard] pitch above the [target], both in Hz. */
+@Composable
+private fun Frequency(heard: Double?, target: Double?, modifier: Modifier = Modifier) {
+    Column(modifier) {
+        Text(
+            heard?.let { stringResource(R.string.tuner_heard, it) }.orEmpty(),
+            style = MaterialTheme.typography.titleMedium.copy(textDirection = TextDirection.Ltr),
+        )
+        Text(
+            target?.let { stringResource(R.string.tuner_target, it) }.orEmpty(),
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+    }
+}
+
+@Composable
+private fun AutoSwitch(isAuto: Boolean, onAutoChange: (Boolean) -> Unit) {
+    Row(
+        Modifier.toggleable(isAuto, role = Role.Switch, onValueChange = onAutoChange),
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Text(stringResource(R.string.tuner_auto))
+        Switch(checked = isAuto, onCheckedChange = null)
+    }
+}
+
+@Composable
+private fun ReferencePitch(a4: Int, onA4Change: (Int) -> Unit, modifier: Modifier = Modifier) {
+    Column(modifier, horizontalAlignment = Alignment.CenterHorizontally) {
+        Text(
+            stringResource(R.string.tuner_reference, a4),
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+        Row {
+            PitchStep("\u2212", R.string.tuner_reference_lower, a4 - 1, onA4Change)
+            PitchStep("+", R.string.tuner_reference_raise, a4 + 1, onA4Change)
+        }
     }
 }
 
@@ -426,15 +421,19 @@ private fun PitchStep(
 }
 
 @Composable
-private fun TypeChoice(type: GuitarType, onTypeChange: (GuitarType) -> Unit) {
-    SingleChoiceSegmentedButtonRow {
+private fun TypeChoice(
+    type: GuitarType,
+    onTypeChange: (GuitarType) -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    SingleChoiceSegmentedButtonRow(modifier) {
         GuitarType.entries.forEachIndexed { index, choice ->
             SegmentedButton(
                 selected = choice == type,
                 onClick = { onTypeChange(choice) },
                 shape = SegmentedButtonDefaults.itemShape(index, GuitarType.entries.size),
             ) {
-                Text(stringResource(choice.label))
+                Text(stringResource(choice.label), maxLines = 1, softWrap = false)
             }
         }
     }
@@ -443,37 +442,41 @@ private fun TypeChoice(type: GuitarType, onTypeChange: (GuitarType) -> Unit) {
 @Preview(showBackground = true)
 @Composable
 private fun TunerAcousticPreview() {
-    PlengChordsTheme {
-        TunerContent(
-            reading = TunerReading(GuitarString.A, 108.9, 110.0),
-            trail = List(TRAIL_LENGTH) { -18f - it / 3f },
-            locked = GuitarString.A,
-            tuned = setOf(GuitarString.LowE),
-            type = GuitarType.Acoustic,
-            a4 = STANDARD_A4,
-            onPegClick = {},
-            onAutoChange = {},
-            onA4Change = {},
-            onTypeChange = {},
-        )
+    TunerTheme {
+        Surface {
+            TunerContent(
+                reading = TunerReading(GuitarString.A, 108.9, 110.0),
+                trail = List(TRAIL_LENGTH) { -18f - it / 3f },
+                locked = GuitarString.A,
+                tuned = setOf(GuitarString.LowE),
+                type = GuitarType.Acoustic,
+                a4 = STANDARD_A4,
+                onPegClick = {},
+                onAutoChange = {},
+                onA4Change = {},
+                onTypeChange = {},
+            )
+        }
     }
 }
 
 @Preview(showBackground = true)
 @Composable
 private fun TunerElectricPreview() {
-    PlengChordsTheme {
-        TunerContent(
-            reading = TunerReading(GuitarString.G, 196.1, 196.0),
-            trail = emptyList(),
-            locked = null,
-            tuned = setOf(GuitarString.G),
-            type = GuitarType.Electric,
-            a4 = STANDARD_A4,
-            onPegClick = {},
-            onAutoChange = {},
-            onA4Change = {},
-            onTypeChange = {},
-        )
+    TunerTheme {
+        Surface {
+            TunerContent(
+                reading = TunerReading(GuitarString.G, 196.1, 196.0),
+                trail = emptyList(),
+                locked = null,
+                tuned = setOf(GuitarString.G),
+                type = GuitarType.Electric,
+                a4 = STANDARD_A4,
+                onPegClick = {},
+                onAutoChange = {},
+                onA4Change = {},
+                onTypeChange = {},
+            )
+        }
     }
 }
