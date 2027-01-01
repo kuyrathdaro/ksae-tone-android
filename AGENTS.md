@@ -10,7 +10,7 @@ chord library, which also checks how you play a chord.
   strum by comparing spectra, without a model.
 - `SongViewModel` connects the two to playback, and `SongScreen` draws the result.
 - `ToolsScreen` is the menu of tools. `ChordLibraryScreen` has the sliders of `ChordPicker.kt` above
-  the finger diagram of `ChordLayout.kt`, and listens when the user taps "Check me".
+  the finger diagram of `ChordLayout.kt`, and listens when the user taps the microphone.
 - `tuner/` finds the pitch of a plucked string and draws the headstock and pitch display.
   The headstocks and pegs are pictures in `res/drawable-nodpi/`, made by `art/headstocks.py`.
   `TunerScreen` connects them.

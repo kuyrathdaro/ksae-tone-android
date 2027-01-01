@@ -36,8 +36,9 @@
     <string name="chords_close_filter">Close search and levels</string>
     <string name="chords_level_count">%1$s: %2$d of %3$d chords</string>
     <string name="chords_hear">Hear the chord</string>
-    <string name="chords_check">Check me</string>
-    <string name="chords_stop">Stop</string>
+    <string name="chords_check">Check how you play the chord</string>
+    <string name="chords_stop">Stop listening</string>
+    <string name="chords_listening">Listening…</string>
     <string name="chords_strum">Strum the chord once</string>
     <string name="chords_strum_help">Let it ring for a second. Tune your guitar first.</string>
     <string name="chords_strum_again">All its notes are there. Strum again to check once more.</string>

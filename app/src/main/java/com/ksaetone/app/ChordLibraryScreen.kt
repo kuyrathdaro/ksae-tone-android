@@ -9,15 +9,13 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
-import androidx.compose.material3.Button
+import androidx.compose.material3.FilledIconButton
 import androidx.compose.material3.FilledTonalIconButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -137,7 +135,7 @@ fun ChordLibraryScreen(
                 ) {
                     if (isListening) {
                         CheckResult(chord, pages.current, check)
-                        OutlinedButton(stop) { Text(stringResource(R.string.chords_stop)) }
+                        StopButton(microphone?.access == MicrophoneAccess.Granted, stop)
                     } else {
                         ChordButtons(
                             onHear = {
@@ -189,14 +187,25 @@ private fun ChordButtons(onHear: () -> Unit, onCheck: () -> Unit) {
         FilledTonalIconButton(onHear, Modifier.size(48.dp)) {
             Icon(painterResource(R.drawable.ic_speaker), stringResource(R.string.chords_hear))
         }
-        Button(onCheck, Modifier.height(48.dp)) {
-            Icon(
-                painterResource(R.drawable.ic_microphone),
-                contentDescription = null,
-                Modifier.padding(end = 8.dp),
-            )
-            Text(stringResource(R.string.chords_check))
+        FilledTonalIconButton(onCheck, Modifier.size(48.dp)) {
+            Icon(painterResource(R.drawable.ic_microphone), stringResource(R.string.chords_check))
         }
+    }
+}
+
+/** The microphone button while it is on. */
+@Composable
+private fun StopButton(isOn: Boolean, onClick: () -> Unit) {
+    Column(horizontalAlignment = Alignment.CenterHorizontally) {
+        FilledIconButton(onClick, Modifier.size(48.dp)) {
+            Icon(painterResource(R.drawable.ic_microphone), stringResource(R.string.chords_stop))
+        }
+        Text(
+            if (isOn) stringResource(R.string.chords_listening) else "",
+            Modifier.padding(top = 4.dp),
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            style = MaterialTheme.typography.labelMedium,
+        )
     }
 }
 

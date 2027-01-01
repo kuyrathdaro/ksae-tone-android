@@ -22,7 +22,6 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.key
 import androidx.compose.runtime.remember
@@ -127,7 +126,7 @@ private fun Necks(pages: ShapePages, check: ChordCheck?, modifier: Modifier = Mo
     }
 }
 
-/** A dot for every shape, and where on the neck the one on the screen is. */
+/** A dot for every shape. Screen readers say where on the neck the one on the screen is. */
 @Composable
 private fun ShapeDots(pages: ShapePages) {
     val shape = pages.current
@@ -136,24 +135,23 @@ private fun ShapeDots(pages: ShapePages) {
     } else {
         stringResource(ordinalFret(shape.position), shape.position)
     }
+    val description = if (pages.shapes.size == 1) {
+        place
+    } else {
+        stringResource(
+            R.string.chords_place, place, pages.pager.currentPage + 1, pages.shapes.size,
+        )
+    }
     val colors = MaterialTheme.colorScheme
     Row(
-        Modifier.padding(vertical = 4.dp),
-        horizontalArrangement = Arrangement.spacedBy(8.dp),
+        // As high without dots, so that the neck stays the same size.
+        Modifier.fillMaxWidth().height(24.dp).semantics {
+            contentDescription = description
+            liveRegion = LiveRegionMode.Polite
+        },
+        horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Text(
-            if (pages.shapes.size == 1) {
-                place
-            } else {
-                stringResource(
-                    R.string.chords_place, place, pages.pager.currentPage + 1, pages.shapes.size,
-                )
-            },
-            Modifier.semantics { liveRegion = LiveRegionMode.Polite },
-            color = colors.onSurfaceVariant,
-            style = MaterialTheme.typography.bodyMedium,
-        )
         if (pages.shapes.size > 1) for (other in pages.shapes) {
             val color = if (other == shape) colors.primary else colors.outlineVariant
             Box(Modifier.size(8.dp).background(color, CircleShape))
