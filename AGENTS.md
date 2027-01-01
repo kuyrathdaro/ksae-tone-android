@@ -7,6 +7,7 @@ tabs: choose a song, play it and follow its chords, or tune a guitar.
 - `chords/` turns those samples into timed chords.
 - `SongViewModel` connects the two to playback, and `SongScreen` draws the result.
 - `tuner/` finds the pitch of a plucked string and draws the headstock and pitch display.
+  The headstocks and pegs are pictures in `res/drawable-nodpi/`, made by `art/headstocks.py`.
   `TunerScreen` asks for the microphone and connects them. The sound is never stored or sent anywhere.
 
 The chord-detection model is trained in
