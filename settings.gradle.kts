@@ -22,5 +22,5 @@ dependencyResolutionManagement {
     }
 }
 
-rootProject.name = "Pleng Chords"
+rootProject.name = "Ksae Tone"
 include(":app")

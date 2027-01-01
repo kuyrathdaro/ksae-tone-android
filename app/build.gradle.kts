@@ -4,13 +4,13 @@ plugins {
 }
 
 android {
-    namespace = "com.plengchords.app"
+    namespace = "com.ksaetone.app"
     compileSdk {
         version = release(37)
     }
 
     defaultConfig {
-        applicationId = "com.plengchords.app"
+        applicationId = "com.ksaetone.app"
         minSdk = 26
         targetSdk = 37
         versionCode = 1
