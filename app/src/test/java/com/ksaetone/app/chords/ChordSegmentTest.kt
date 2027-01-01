@@ -38,7 +38,9 @@ class ChordSegmentTest {
         val song = SampleChordDetector().detect(FloatArray(5 * 22_050))
         assertEquals(listOf("C", "G", "Am"), song.map { it.chord })
         assertEquals(5.0, song.last().endSeconds, 0.0)
-        assertEquals(listOf(0, 0, 1, 2), listOf(0.0, 1.9, 2.0, 60.0).map(song::indexAt))
+        assertEquals(listOf(0, 0, 0, 1, 1, 2, 2), listOf(-1.0, 0.0, 1.9, 2.0, 3.999, 4.0, 60.0).map(song::indexAt))
+        val single = listOf(ChordSegment(0.0, 2.0, "D"))
+        assertEquals(listOf(0, 0, 0), listOf(-0.5, 0.0, 5.0).map(single::indexAt))
         assertEquals(-1, emptyList<ChordSegment>().indexAt(1.0))
     }
 

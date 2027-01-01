@@ -33,10 +33,17 @@ class SongDecoder(private val context: Context) {
             } ?: throw IOException("No audio track")
             extractor.selectTrack(track)
             val format = extractor.getTrackFormat(track)
+            val maxSize = MAX_SONG_MINUTES * 60 * sampleRate
+            val initialCapacity = if (format.containsKey(MediaFormat.KEY_DURATION)) {
+                val durationUs = format.getLong(MediaFormat.KEY_DURATION)
+                ((durationUs / 1_000_000.0 + 1.0) * sampleRate).toInt().coerceIn(sampleRate, maxSize)
+            } else {
+                sampleRate * 60
+            }
             codec = MediaCodec.createDecoderByType(format.getString(MediaFormat.KEY_MIME)!!)
             codec.configure(format, null, null, 0)
             codec.start()
-            drain(extractor, codec, SongBuffer(sampleRate)) { ensureActive() }
+            drain(extractor, codec, SongBuffer(sampleRate, initialCapacity)) { ensureActive() }
         } finally {
             codec?.release()
             extractor.release()
@@ -51,11 +58,22 @@ class SongDecoder(private val context: Context) {
     ): FloatArray {
         val info = MediaCodec.BufferInfo()
         var inputDone = false
+        var channels = 0
+        var rate = 0
+        var isFloat = false
+        fun readFormat(format: MediaFormat) {
+            channels = format.getInteger(MediaFormat.KEY_CHANNEL_COUNT)
+            rate = format.getInteger(MediaFormat.KEY_SAMPLE_RATE)
+            isFloat = format.containsKey(MediaFormat.KEY_PCM_ENCODING) &&
+                format.getInteger(MediaFormat.KEY_PCM_ENCODING) == AudioFormat.ENCODING_PCM_FLOAT
+        }
         while (true) {
             checkCancelled()
+            var progressed = false
             if (!inputDone) {
-                val index = codec.dequeueInputBuffer(TIMEOUT_US)
+                val index = codec.dequeueInputBuffer(0L)
                 if (index >= 0) {
+                    progressed = true
                     val size = extractor.readSampleData(codec.getInputBuffer(index)!!, 0)
                     if (size < 0) {
                         inputDone = true
@@ -68,23 +86,18 @@ class SongDecoder(private val context: Context) {
                     }
                 }
             }
-            val index = codec.dequeueOutputBuffer(info, TIMEOUT_US)
+            val index = codec.dequeueOutputBuffer(info, if (progressed) 0L else TIMEOUT_US)
+            if (index == MediaCodec.INFO_OUTPUT_FORMAT_CHANGED) {
+                // The decoder's own format, because the file's can differ (HE-AAC doubles the rate).
+                readFormat(codec.outputFormat)
+                continue
+            }
             if (index < 0) continue
             if (info.size > 0) {
-                // The decoder's own format, because the file's can differ (HE-AAC doubles the rate).
-                val format = codec.getOutputFormat(index)
+                if (channels == 0) readFormat(codec.getOutputFormat(index))
                 val bytes = codec.getOutputBuffer(index)!!
                 bytes.position(info.offset).limit(info.offset + info.size)
-                song.add(
-                    toMono(
-                        bytes,
-                        format.getInteger(MediaFormat.KEY_CHANNEL_COUNT),
-                        format.containsKey(MediaFormat.KEY_PCM_ENCODING) &&
-                            format.getInteger(MediaFormat.KEY_PCM_ENCODING) ==
-                            AudioFormat.ENCODING_PCM_FLOAT,
-                    ),
-                    format.getInteger(MediaFormat.KEY_SAMPLE_RATE),
-                )
+                song.add(toMono(bytes, channels, isFloat), rate)
             }
             codec.releaseOutputBuffer(index, false)
             if (info.flags and MediaCodec.BUFFER_FLAG_END_OF_STREAM != 0) return song.finish()
@@ -116,9 +129,12 @@ internal fun toMono(bytes: ByteBuffer, channels: Int, isFloat: Boolean): FloatAr
 }
 
 /** Collects decoded audio at one sample rate. */
-internal class SongBuffer(private val sampleRate: Int) {
+internal class SongBuffer(
+    private val sampleRate: Int,
+    initialCapacity: Int = sampleRate * 60,
+) {
     private val maxSize = MAX_SONG_MINUTES * 60 * sampleRate
-    private var samples = FloatArray(sampleRate * 60)
+    private var samples = FloatArray(initialCapacity.coerceIn(1, maxSize))
     private var size = 0
     private var inputRate = 0
     private var resampler: Resampler? = null
@@ -126,16 +142,21 @@ internal class SongBuffer(private val sampleRate: Int) {
     fun add(mono: FloatArray, rate: Int) {
         if (rate != inputRate) {
             resampler?.let { append(it.finish()) }
-            resampler = Resampler(rate, sampleRate)
+            resampler = if (rate == sampleRate) null else Resampler(rate, sampleRate)
             inputRate = rate
         }
-        append(resampler!!.process(mono))
+        val active = resampler
+        if (active == null) {
+            append(mono)
+        } else {
+            append(active.process(mono))
+        }
     }
 
     fun finish(): FloatArray {
         resampler?.let { append(it.finish()) }
         if (size == 0) throw IOException("The file has no audio")
-        return samples.copyOf(size)
+        return if (size == samples.size) samples else samples.copyOf(size)
     }
 
     private fun append(more: FloatArray) {

@@ -1,5 +1,8 @@
 package com.ksaetone.app.tuner
 
+import android.content.Context
+import android.graphics.BitmapFactory
+import android.util.LruCache
 import androidx.annotation.DrawableRes
 import androidx.annotation.StringRes
 import androidx.compose.foundation.Canvas
@@ -16,6 +19,11 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.AbsoluteAlignment
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -27,14 +35,16 @@ import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.StrokeJoin
+import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.scale
 import androidx.compose.ui.graphics.drawscope.translate
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.lerp
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.ui.res.imageResource
-import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.platform.LocalInspectionMode
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
@@ -52,6 +62,8 @@ import com.ksaetone.app.ui.theme.InTuneGreen
 import com.ksaetone.app.ui.theme.Ink
 import com.ksaetone.app.ui.theme.Pearl
 import kotlin.math.roundToInt
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 
 /** Where the parts of one string are, in the units of the headstock image. */
 internal class StringPlace(val nut: Float, val post: Offset, val peg: Offset, val letter: Offset)
@@ -169,6 +181,8 @@ fun Headstock(
     val outOfTune = reading?.takeUnless { it.isInTune }
     val isUp = outOfTune != null && type.turnsUp(outOfTune.string, tighten = outOfTune.cents < 0)
     val turn = if (outOfTune != null) rememberTurn() else null
+    val stringPath = remember { Path() }
+    val arrowPath = remember { Path() }
 
     BoxWithConstraints(modifier, contentAlignment = Alignment.TopCenter) {
         val unit = headstockUnit(maxWidth, maxHeight)
@@ -183,14 +197,14 @@ fun Headstock(
                     else -> METAL_PEG
                 }
             }
-            Canvas(Modifier.fillMaxSize()) {
+            Canvas(Modifier.fillMaxSize().graphicsLayer()) {
                 inImageUnits {
                     reading?.string?.let { string ->
-                        highlight(string)?.let { lightUp(string, type.placeOf(string), it) }
+                        highlight(string)?.let { lightUp(string, type.placeOf(string), it, stringPath) }
                     }
                     if (outOfTune != null && turn != null) {
                         val place = type.placeOf(outOfTune.string)
-                        drawTurnArrow(place.peg, place.isPegOnLeft, isUp, turn())
+                        drawTurnArrow(place.peg, place.isPegOnLeft, isUp, turn(), arrowPath)
                     }
                 }
             }
@@ -247,23 +261,83 @@ internal fun HeadstockThumbnail(type: GuitarType, modifier: Modifier) {
                 .absoluteOffset(y = unit * -THUMBNAIL_TOP)
                 .size(unit * WIDTH, unit * HEIGHT),
         ) {
-            HeadstockPicture(type) { METAL_PEG }
+            HeadstockPicture(type, sampleSize = 4) { METAL_PEG }
         }
     }
 }
 
 /** The headstock and, below it, the picture from the row of pegs that [pegOf] gives each string. */
 @Composable
-private fun HeadstockPicture(type: GuitarType, pegOf: (GuitarString) -> Int) {
-    val pegs = ImageBitmap.imageResource(R.drawable.pegs)
-    Canvas(Modifier.fillMaxSize()) {
+private fun HeadstockPicture(
+    type: GuitarType,
+    sampleSize: Int = 1,
+    pegOf: (GuitarString) -> Int,
+) {
+    val pegs = rememberHeadstockBitmap(R.drawable.pegs, sampleSize)
+    val headstock = rememberHeadstockBitmap(type.image, sampleSize)
+    if (pegs == null || headstock == null) return
+    Canvas(Modifier.fillMaxSize().graphicsLayer()) {
         inImageUnits {
             for (string in GuitarString.entries) {
                 drawPeg(pegs, pegOf(string), type.placeOf(string))
             }
         }
     }
-    Image(painterResource(type.image), contentDescription = null, Modifier.fillMaxSize())
+    Image(
+        bitmap = headstock,
+        contentDescription = null,
+        modifier = Modifier.fillMaxSize().graphicsLayer(),
+        filterQuality = FilterQuality.Medium,
+    )
+}
+
+private object HeadstockBitmaps {
+    private val cache = object : LruCache<Long, ImageBitmap>(24 * 1024) {
+        override fun sizeOf(key: Long, value: ImageBitmap): Int =
+            (value.width * value.height * 4 / 1024).coerceAtLeast(1)
+    }
+
+    fun get(@DrawableRes resId: Int, sampleSize: Int): ImageBitmap? =
+        cache.get(key(resId, sampleSize))
+
+    fun load(context: Context, @DrawableRes resId: Int, sampleSize: Int): ImageBitmap? {
+        val cacheKey = key(resId, sampleSize)
+        cache.get(cacheKey)?.let { return it }
+        val decoded = decodeBitmap(context, resId, sampleSize) ?: return null
+        cache.put(cacheKey, decoded)
+        return decoded
+    }
+
+    private fun key(resId: Int, sampleSize: Int): Long =
+        (resId.toLong() shl 32) or (sampleSize.toLong() and 0xFFFF_FFFFL)
+}
+
+@Composable
+private fun rememberHeadstockBitmap(@DrawableRes resId: Int, sampleSize: Int = 1): ImageBitmap? {
+    val context = LocalContext.current
+    if (LocalInspectionMode.current) {
+        return remember(resId, sampleSize) { decodeBitmap(context, resId, sampleSize) }
+    }
+    val appContext = context.applicationContext
+    var loaded by remember(resId, sampleSize) {
+        mutableStateOf(HeadstockBitmaps.get(resId, sampleSize))
+    }
+    LaunchedEffect(resId, sampleSize) {
+        if (loaded == null) {
+            loaded = withContext(Dispatchers.IO) {
+                HeadstockBitmaps.load(appContext, resId, sampleSize)
+            }
+        }
+    }
+    return loaded
+}
+
+private fun decodeBitmap(context: Context, @DrawableRes resId: Int, sampleSize: Int): ImageBitmap? {
+    val options = BitmapFactory.Options().apply {
+        inScaled = false
+        inSampleSize = sampleSize
+    }
+    return BitmapFactory.decodeResource(context.resources, resId, options)?.asImageBitmap()
 }
 
 @Composable
@@ -338,7 +412,12 @@ private fun DrawScope.drawPeg(pegs: ImageBitmap, picture: Int, place: StringPlac
 }
 
 /** Makes [string] glow in [color], exactly over the string in the picture. */
-private fun DrawScope.lightUp(string: GuitarString, place: StringPlace, color: Color) {
+private fun DrawScope.lightUp(
+    string: GuitarString,
+    place: StringPlace,
+    color: Color,
+    path: Path,
+) {
     val thickness = 1.24f + 0.37f * (string.number - 1)
     // The string leaves its post on the side that faces the middle.
     val side = if (place.isPegOnLeft) 1 else -1
@@ -346,11 +425,10 @@ private fun DrawScope.lightUp(string: GuitarString, place: StringPlace, color: C
     val nut = Offset(place.nut, 339.5f)
     // Strings spread out a little from the nut to the body.
     val end = Offset(WIDTH / 2 + (place.nut - WIDTH / 2) * 1.064f, HEIGHT)
-    val path = Path().apply {
-        moveTo(post.x, post.y)
-        lineTo(nut.x, nut.y)
-        lineTo(end.x, end.y)
-    }
+    path.reset()
+    path.moveTo(post.x, post.y)
+    path.lineTo(nut.x, nut.y)
+    path.lineTo(end.x, end.y)
     fun draw(color: Color, width: Float) =
         drawPath(path, color, style = Stroke(width, cap = StrokeCap.Round, join = StrokeJoin.Round))
     draw(color.copy(alpha = 0.18f), thickness + 11f)

@@ -41,4 +41,24 @@ class SongDecoderTest {
         repeat(MAX_SONG_MINUTES) { song.add(minute, 100) }
         assertThrows(SongTooLongException::class.java) { song.add(minute, 100) }
     }
+
+    @Test
+    fun `passes same-rate audio through unchanged`() {
+        val input = floatArrayOf(0f, 0.25f, -0.5f, 0.75f, -1f)
+        val song = SongBuffer(22_050, initialCapacity = input.size)
+        song.add(input, 22_050)
+        assertArrayEquals(input, song.finish(), 0f)
+    }
+
+    @Test
+    fun `keeps exact samples when rate switches to and from target rate`() {
+        val song = SongBuffer(22_050, initialCapacity = 3 * 22_050)
+        song.add(FloatArray(22_050) { 0.5f }, 22_050)
+        song.add(FloatArray(44_100), 44_100)
+        song.add(FloatArray(22_050) { -0.25f }, 22_050)
+        val result = song.finish()
+        assertEquals(3 * 22_050, result.size)
+        assertEquals(0.5f, result[100], 0f)
+        assertEquals(-0.25f, result[result.lastIndex], 0f)
+    }
 }

@@ -4,13 +4,14 @@ import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
-import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
@@ -21,6 +22,7 @@ import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.contentDescription
@@ -74,7 +76,7 @@ fun PitchDisplay(
 ) {
     val isInTune = reading?.isInTune == true
     // In tune, the bubble rests on the line instead of trembling next to it.
-    val cents by animateFloatAsState(
+    val centsState = animateFloatAsState(
         reading?.cents?.toFloat()?.takeUnless { isInTune } ?: 0f,
         label = "bubble",
     )
@@ -86,13 +88,19 @@ fun PitchDisplay(
     }
 
     val colors = MaterialTheme.colorScheme
+    val typography = MaterialTheme.typography
     val measurer = rememberTextMeasurer()
-    val numberStyle = MaterialTheme.typography.titleMedium.copy(
-        fontWeight = FontWeight.Bold,
-        // Keeps the sign in front of the number in every language.
-        textDirection = TextDirection.Ltr,
-    )
-    val number = reading?.let { measurer.measure(signed(it.cents), numberStyle) }
+    val numberStyle = remember(typography.titleMedium) {
+        typography.titleMedium.copy(
+            fontWeight = FontWeight.Bold,
+            // Keeps the sign in front of the number in every language.
+            textDirection = TextDirection.Ltr,
+        )
+    }
+    val roundedCents = reading?.cents?.roundToInt()
+    val number = remember(measurer, roundedCents, numberStyle) {
+        roundedCents?.let { measurer.measure(signed(it), numberStyle) }
+    }
     val label = stringResource(
         when {
             reading == null -> R.string.tuner_play_a_string
@@ -106,111 +114,212 @@ fun PitchDisplay(
         reading.cents < 0 -> stringResource(R.string.tuner_too_low)
         else -> stringResource(R.string.tuner_too_high)
     }
-    val labelText = measurer.measure(label, MaterialTheme.typography.labelLarge)
-    val flat = measurer.measure("\u266D", MaterialTheme.typography.titleLarge)
-    val sharp = measurer.measure("\u266F", MaterialTheme.typography.titleLarge)
-    val noteText = target?.let { measurer.measure(noteName(it), numberStyle) }
-    val hintText = hint?.let { measurer.measure(it, MaterialTheme.typography.bodyMedium) }
-    val color = if (isInTune) InTuneGreen else OffTuneRed
-
-    Canvas(
-        modifier.semantics {
-            contentDescription = description
-            liveRegion = LiveRegionMode.Polite
-        }
-    ) {
-        val radius = 24.dp.toPx()
-        val bubbleY = 44.dp.toPx()
-        val end = height.toPx()
-        val reach = size.width / 2 - radius - 12.dp.toPx()
-
-        fun xOf(cents: Float) =
-            center.x + cents.coerceIn(-EDGE_CENTS, EDGE_CENTS) / EDGE_CENTS * reach
-
-        drawGrid(colors.outlineVariant, end)
-        val signInset = 24.dp.toPx()
-        drawCentered(flat, colors.onSurfaceVariant, Offset(signInset, signInset))
-        drawCentered(sharp, colors.onSurfaceVariant, Offset(size.width - signInset, signInset))
-
-        val line = if (isInTune) InTuneGreen else colors.outline
-        drawLine(
-            line,
-            Offset(center.x, 0f),
-            Offset(center.x, end),
-            strokeWidth = (if (isInTune) 3.dp else 1.5.dp).toPx(),
-        )
-
-        val x = xOf(cents)
-        val step = (end - bubbleY) / (TRAIL_LENGTH - 1)
-        drawPath(
-            trailPath(trail, Offset(x, bubbleY), step, flow.value, ::xOf),
-            Brush.verticalGradient(
-                0.6f to color,
-                1f to color.copy(alpha = 0f),
-                startY = bubbleY,
-                endY = end,
-            ),
-            style = Stroke(3.dp.toPx(), cap = StrokeCap.Round, join = StrokeJoin.Round),
-        )
-
-        if (noteText != null) {
-            val noteRadius = 22.dp.toPx()
-            val middle = Offset(center.x, end - noteRadius - 10.dp.toPx())
-            drawCircle(colors.background, noteRadius, middle)
-            drawCircle(line, noteRadius, middle, style = Stroke(2.dp.toPx()))
-            drawCentered(noteText, colors.onSurface, middle)
-        }
-
-        if (reading == null || number == null) {
-            drawLabel(labelText, colors.surfaceVariant, colors.onSurface, center.x, bubbleY)
-            if (hintText != null) {
-                val y = bubbleY + 32.dp.toPx()
-                // Interrupts the line, which would run through the words.
-                drawLabel(hintText, colors.background, colors.onSurfaceVariant, center.x, y)
-            }
-            return@Canvas
-        }
-        val bubble = Offset(x, bubbleY)
-        val space = radius + 10.dp.toPx() + labelText.size.width / 2 + LABEL_PADDING.toPx()
-        // On the outer side, so that it does not cover the line, unless there is no room.
-        val outward = if (x < center.x) -1 else 1
-        val hasRoom = x + outward * (space + labelText.size.width / 2 + LABEL_PADDING.toPx()) in
-            0f..size.width
-        drawLabel(
-            labelText,
-            colors.surfaceVariant,
-            colors.onSurface,
-            x + (if (hasRoom) outward else -outward) * space,
-            bubbleY,
-        )
-        if (isInTune) {
-            drawCircle(InTuneGreen, radius, bubble)
-            drawCheck(bubble, radius * 0.85f, Color.White)
-        } else {
-            val pointer = Path().apply {
-                moveTo(x - 6.dp.toPx(), bubbleY + radius)
-                lineTo(x + 6.dp.toPx(), bubbleY + radius)
-                lineTo(x, bubbleY + radius + 8.dp.toPx())
-                close()
-            }
-            drawPath(pointer, OffTuneRed)
-            drawCircle(colors.background, radius, bubble)
-            drawCircle(OffTuneRed, radius, bubble, style = Stroke(3.dp.toPx()))
-            drawCentered(number, colors.onSurface, bubble)
-        }
+    val labelText = remember(measurer, label, typography.labelLarge) {
+        measurer.measure(label, typography.labelLarge)
     }
+    val flat = remember(measurer, typography.titleLarge) {
+        measurer.measure("\u266D", typography.titleLarge)
+    }
+    val sharp = remember(measurer, typography.titleLarge) {
+        measurer.measure("\u266F", typography.titleLarge)
+    }
+    val noteText = remember(measurer, target, numberStyle) {
+        target?.let { measurer.measure(noteName(it), numberStyle) }
+    }
+    val hintText = remember(measurer, hint, typography.bodyMedium) {
+        hint?.let { measurer.measure(it, typography.bodyMedium) }
+    }
+
+    val currentReading = rememberUpdatedState(reading)
+    val currentTrail = rememberUpdatedState(trail)
+    val currentIsInTune = rememberUpdatedState(isInTune)
+    val currentNumber = rememberUpdatedState(number)
+    val currentLabel = rememberUpdatedState(labelText)
+    val currentFlat = rememberUpdatedState(flat)
+    val currentSharp = rememberUpdatedState(sharp)
+    val currentNote = rememberUpdatedState(noteText)
+    val currentHint = rememberUpdatedState(hintText)
+
+    val trailPath = remember { Path() }
+    val pointerPath = remember { Path() }
+    val checkPath = remember { Path() }
+
+    Spacer(
+        modifier
+            .semantics {
+                contentDescription = description
+                liveRegion = LiveRegionMode.Polite
+            }
+            .graphicsLayer()
+            .drawWithCache {
+                val centerX = size.width / 2f
+                val radius = 24.dp.toPx()
+                val bubbleY = 44.dp.toPx()
+                val end = height.toPx()
+                val reach = centerX - radius - 12.dp.toPx()
+                val signInset = 24.dp.toPx()
+                val step = (end - bubbleY) / (TRAIL_LENGTH - 1)
+                val noteRadius = 22.dp.toPx()
+                val noteCenter = Offset(centerX, end - noteRadius - 10.dp.toPx())
+                val hintY = bubbleY + 32.dp.toPx()
+                val labelPadding = LABEL_PADDING.toPx()
+                val labelVerticalPadding = 10.dp.toPx()
+                val labelGap = 10.dp.toPx()
+                val pointerHalfWidth = 6.dp.toPx()
+                val pointerLength = 8.dp.toPx()
+
+                val cell = 24.dp.toPx()
+                val gridPath = Path().apply {
+                    val columns = (centerX / cell).toInt()
+                    for (column in -columns..columns) {
+                        val x = centerX + column * cell
+                        moveTo(x, 0f)
+                        lineTo(x, end)
+                    }
+                    for (row in 1..(end / cell).toInt()) {
+                        val y = row * cell
+                        moveTo(0f, y)
+                        lineTo(size.width, y)
+                    }
+                }
+                val gridColor = colors.outlineVariant
+                val gridBrush = Brush.verticalGradient(
+                    0f to gridColor.copy(alpha = 0.55f),
+                    0.6f to gridColor.copy(alpha = 0.4f),
+                    1f to gridColor.copy(alpha = 0f),
+                    endY = end,
+                )
+                val gridStroke = Stroke(width = Stroke.HairlineWidth)
+                val redTrailBrush = Brush.verticalGradient(
+                    0.6f to OffTuneRed,
+                    1f to OffTuneRed.copy(alpha = 0f),
+                    startY = bubbleY,
+                    endY = end,
+                )
+                val greenTrailBrush = Brush.verticalGradient(
+                    0.6f to InTuneGreen,
+                    1f to InTuneGreen.copy(alpha = 0f),
+                    startY = bubbleY,
+                    endY = end,
+                )
+                val trailStroke = Stroke(3.dp.toPx(), cap = StrokeCap.Round, join = StrokeJoin.Round)
+                val inTuneLineWidth = 3.dp.toPx()
+                val offTuneLineWidth = 1.5.dp.toPx()
+                val noteStroke = Stroke(2.dp.toPx())
+                val bubbleStroke = Stroke(3.dp.toPx())
+
+                fun xOf(cents: Float) =
+                    centerX + cents.coerceIn(-EDGE_CENTS, EDGE_CENTS) / EDGE_CENTS * reach
+
+                onDrawBehind {
+                    val activeReading = currentReading.value
+                    val activeTrail = currentTrail.value
+                    val activeInTune = currentIsInTune.value
+                    val activeNumber = currentNumber.value
+                    val activeLabel = currentLabel.value
+                    val activeNote = currentNote.value
+                    val activeHint = currentHint.value
+
+                    drawPath(gridPath, gridBrush, style = gridStroke)
+                    drawCentered(currentFlat.value, colors.onSurfaceVariant, Offset(signInset, signInset))
+                    drawCentered(
+                        currentSharp.value,
+                        colors.onSurfaceVariant,
+                        Offset(size.width - signInset, signInset),
+                    )
+
+                    val line = if (activeInTune) InTuneGreen else colors.outline
+                    drawLine(
+                        line,
+                        Offset(centerX, 0f),
+                        Offset(centerX, end),
+                        strokeWidth = if (activeInTune) inTuneLineWidth else offTuneLineWidth,
+                    )
+
+                    val x = xOf(centsState.value)
+                    buildTrailPath(trailPath, activeTrail, Offset(x, bubbleY), step, flow.value, ::xOf)
+                    drawPath(
+                        trailPath,
+                        if (activeInTune) greenTrailBrush else redTrailBrush,
+                        style = trailStroke,
+                    )
+
+                    if (activeNote != null) {
+                        drawCircle(colors.background, noteRadius, noteCenter)
+                        drawCircle(line, noteRadius, noteCenter, style = noteStroke)
+                        drawCentered(activeNote, colors.onSurface, noteCenter)
+                    }
+
+                    if (activeReading == null || activeNumber == null) {
+                        drawLabel(
+                            activeLabel,
+                            colors.surfaceVariant,
+                            colors.onSurface,
+                            centerX,
+                            bubbleY,
+                            labelPadding,
+                            labelVerticalPadding,
+                        )
+                        if (activeHint != null) {
+                            // Interrupts the line, which would run through the words.
+                            drawLabel(
+                                activeHint,
+                                colors.background,
+                                colors.onSurfaceVariant,
+                                centerX,
+                                hintY,
+                                labelPadding,
+                                labelVerticalPadding,
+                            )
+                        }
+                        return@onDrawBehind
+                    }
+                    val bubble = Offset(x, bubbleY)
+                    val space = radius + labelGap + activeLabel.size.width / 2 + labelPadding
+                    // On the outer side, so that it does not cover the line, unless there is no room.
+                    val outward = if (x < centerX) -1 else 1
+                    val hasRoom = x + outward * (space + activeLabel.size.width / 2 + labelPadding) in
+                        0f..size.width
+                    drawLabel(
+                        activeLabel,
+                        colors.surfaceVariant,
+                        colors.onSurface,
+                        x + (if (hasRoom) outward else -outward) * space,
+                        bubbleY,
+                        labelPadding,
+                        labelVerticalPadding,
+                    )
+                    if (activeInTune) {
+                        drawCircle(InTuneGreen, radius, bubble)
+                        drawCheck(bubble, radius * 0.85f, Color.White, checkPath)
+                    } else {
+                        pointerPath.reset()
+                        pointerPath.moveTo(x - pointerHalfWidth, bubbleY + radius)
+                        pointerPath.lineTo(x + pointerHalfWidth, bubbleY + radius)
+                        pointerPath.lineTo(x, bubbleY + radius + pointerLength)
+                        pointerPath.close()
+                        drawPath(pointerPath, OffTuneRed)
+                        drawCircle(colors.background, radius, bubble)
+                        drawCircle(OffTuneRed, radius, bubble, style = bubbleStroke)
+                        drawCentered(activeNumber, colors.onSurface, bubble)
+                    }
+                }
+            }
+    )
 }
 
 private val LABEL_PADDING = 10.dp
 
 /** A curve from [start] through the older readings, each one [step] further down. */
-private fun trailPath(
+private fun buildTrailPath(
+    path: Path,
     trail: List<Float?>,
     start: Offset,
     step: Float,
     flow: Float,
     xOf: (Float) -> Float,
-) = Path().apply {
+) {
+    path.reset()
     var previous: Offset? = null
     trail.forEachIndexed { index, cents ->
         val point = when {
@@ -220,31 +329,12 @@ private fun trailPath(
         }
         val from = previous
         if (point != null && from == null) {
-            moveTo(point.x, point.y)
+            path.moveTo(point.x, point.y)
         } else if (point != null && from != null) {
             val middle = (from + point) / 2f
-            quadraticTo(from.x, from.y, middle.x, middle.y)
+            path.quadraticTo(from.x, from.y, middle.x, middle.y)
         }
         previous = point
-    }
-}
-
-/** Squares that grow fainter towards [height]. */
-private fun DrawScope.drawGrid(color: Color, height: Float) {
-    val cell = 24.dp.toPx()
-    val fade = Brush.verticalGradient(
-        0f to color.copy(alpha = 0.55f),
-        0.6f to color.copy(alpha = 0.4f),
-        1f to color.copy(alpha = 0f),
-        endY = height,
-    )
-    val columns = (center.x / cell).toInt()
-    for (column in -columns..columns) {
-        val x = center.x + column * cell
-        drawLine(fade, Offset(x, 0f), Offset(x, height))
-    }
-    for (row in 1..(height / cell).toInt()) {
-        drawLine(fade, Offset(0f, row * cell), Offset(size.width, row * cell))
     }
 }
 
@@ -254,8 +344,10 @@ private fun DrawScope.drawLabel(
     color: Color,
     x: Float,
     y: Float,
+    horizontalPadding: Float,
+    verticalPadding: Float,
 ) {
-    val box = Size(text.size.width + 2 * LABEL_PADDING.toPx(), text.size.height + 10.dp.toPx())
+    val box = Size(text.size.width + 2 * horizontalPadding, text.size.height + verticalPadding)
     drawRoundRect(
         background,
         Offset(x - box.width / 2, y - box.height / 2),
@@ -273,23 +365,24 @@ private fun noteName(string: GuitarString) = buildAnnotatedString {
     }
 }
 
-private fun signed(cents: Double): String {
-    val rounded = cents.roundToInt()
-    return if (rounded > 0) "+$rounded" else "$rounded"
-}
+private fun signed(cents: Int): String = if (cents > 0) "+$cents" else "$cents"
 
 private fun DrawScope.drawCentered(text: TextLayoutResult, color: Color, middle: Offset) =
     drawText(text, color, middle - Offset(text.size.width / 2f, text.size.height / 2f))
 
 /** A check mark that fits in a circle of [radius] around [middle]. */
-internal fun DrawScope.drawCheck(middle: Offset, radius: Float, color: Color) {
-    val check = Path().apply {
-        moveTo(middle.x - radius * 0.48f, middle.y + radius * 0.02f)
-        lineTo(middle.x - radius * 0.12f, middle.y + radius * 0.4f)
-        lineTo(middle.x + radius * 0.5f, middle.y - radius * 0.36f)
-    }
+internal fun DrawScope.drawCheck(
+    middle: Offset,
+    radius: Float,
+    color: Color,
+    path: Path = Path(),
+) {
+    path.reset()
+    path.moveTo(middle.x - radius * 0.48f, middle.y + radius * 0.02f)
+    path.lineTo(middle.x - radius * 0.12f, middle.y + radius * 0.4f)
+    path.lineTo(middle.x + radius * 0.5f, middle.y - radius * 0.36f)
     drawPath(
-        check,
+        path,
         color,
         style = Stroke(radius * 0.26f, cap = StrokeCap.Round, join = StrokeJoin.Round),
     )
