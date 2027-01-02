@@ -1,7 +1,28 @@
+import java.util.Properties
+
 plugins {
     alias(libs.plugins.android.application)
     alias(libs.plugins.kotlin.compose)
 }
+
+val localPropertiesText = providers
+    .fileContents(rootProject.layout.projectDirectory.file("local.properties"))
+    .asText
+    .orNull
+val localProperties = Properties().apply {
+    if (localPropertiesText != null) load(localPropertiesText.reader())
+}
+
+fun envValue(key: String, default: String): String =
+    providers.gradleProperty(key).orNull?.trim()?.takeIf { it.isNotEmpty() }
+        ?: localProperties.getProperty(key)?.trim()?.takeIf { it.isNotEmpty() }
+        ?: default
+
+fun quoteBuildConfig(value: String): String =
+    "\"" + value.replace("\\", "\\\\").replace("\"", "\\\"") + "\""
+
+val devApiUrl = envValue("ksae.api.dev", "http://10.0.2.2:8000")
+val prodApiUrl = envValue("ksae.api.prod", "")
 
 android {
     namespace = "com.ksaetone.app"
@@ -19,6 +40,22 @@ android {
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
 
+    flavorDimensions += "environment"
+    productFlavors {
+        create("dev") {
+            dimension = "environment"
+            applicationIdSuffix = ".dev"
+            versionNameSuffix = "-dev"
+            buildConfigField("String", "API_BASE_URL", quoteBuildConfig(devApiUrl))
+            buildConfigField("boolean", "ALLOW_CUSTOM_API_URL", "true")
+        }
+        create("prod") {
+            dimension = "environment"
+            buildConfigField("String", "API_BASE_URL", quoteBuildConfig(prodApiUrl))
+            buildConfigField("boolean", "ALLOW_CUSTOM_API_URL", "false")
+        }
+    }
+
     buildTypes {
         release {
             optimization {
@@ -32,6 +69,7 @@ android {
         targetCompatibility = JavaVersion.VERSION_11
     }
     buildFeatures {
+        buildConfig = true
         compose = true
     }
 }
