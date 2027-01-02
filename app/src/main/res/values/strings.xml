@@ -155,8 +155,8 @@
     <string name="analysis_mode_action">Chord analysis mode: %1$s. Tap to change.</string>
     <string name="song_source_online">Analyzed online</string>
     <string name="song_source_on_device">Analyzed on device</string>
-    <string name="settings_server_url">Server URL (Dev)</string>
-    <string name="settings_server_url_help">Only shown in Dev builds. Enter your local or hosted ksae-tone-ai URL.</string>
+    <string name="settings_server_url">Server URL (Debug)</string>
+    <string name="settings_server_url_help">Only shown in debug builds. Enter your local or hosted ksae-tone-ai URL.</string>
     <string name="settings_server_url_hint">http://10.0.2.2:8000</string>
     <string name="settings_server_url_default">Build default</string>
     <string name="settings_server_url_reset">Reset</string>

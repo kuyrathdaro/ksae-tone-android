@@ -155,8 +155,8 @@
     <string name="analysis_mode_action">របៀបវិភាគអង្គ័រ: %1$s។ ចុចដើម្បីប្ដូរ។</string>
     <string name="song_source_online">វិភាគតាមអនឡាញ</string>
     <string name="song_source_on_device">វិភាគលើទូរស័ព្ទ</string>
-    <string name="settings_server_url">តំណម៉ាស៊ីនមេ (Dev)</string>
-    <string name="settings_server_url_help">បង្ហាញតែក្នុងកំណែ Dev ប៉ុណ្ណោះ។ បញ្ចូលតំណ ksae-tone-ai ក្នុងបណ្ដាញមូលដ្ឋាន ឬអនឡាញ។</string>
+    <string name="settings_server_url">តំណម៉ាស៊ីនមេ (Debug)</string>
+    <string name="settings_server_url_help">បង្ហាញតែក្នុងកំណែ Debug ប៉ុណ្ណោះ។ បញ្ចូលតំណ ksae-tone-ai ក្នុងបណ្ដាញមូលដ្ឋាន ឬអនឡាញ។</string>
     <string name="settings_server_url_hint">http://10.0.2.2:8000</string>
     <string name="settings_server_url_default">តម្លៃលំនាំដើម</string>
     <string name="settings_server_url_reset">កំណត់ឡើងវិញ</string>

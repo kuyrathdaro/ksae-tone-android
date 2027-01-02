@@ -47,7 +47,7 @@ class RemoteChordAnalyzerTest {
     }
 
     @Test
-    fun `normalizes base URLs and restricts cleartext HTTP to dev`() {
+    fun `normalizes base URLs and restricts cleartext HTTP to debug`() {
         assertEquals("https://api.example.com", normalizeBaseUrl(" https://api.example.com/// ", allowCleartext = false))
         assertNull(normalizeBaseUrl("http://10.0.2.2:8000", allowCleartext = false))
         assertEquals("http://10.0.2.2:8000", normalizeBaseUrl("http://10.0.2.2:8000/", allowCleartext = true))

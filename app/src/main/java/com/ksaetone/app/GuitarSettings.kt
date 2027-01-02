@@ -102,7 +102,7 @@ class GuitarSettings(private val saved: SharedPreferences) {
             saved.edit { putString(ANALYSIS_MODE, value.name) }
         }
 
-    /** Optional server URL override (read only in `dev` builds). */
+    /** Optional server URL override (read only in `debug` builds). */
     var customApiUrl: String
         get() = customApiUrlState
         set(value) {

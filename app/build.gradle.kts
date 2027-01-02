@@ -21,8 +21,8 @@ fun envValue(key: String, default: String): String =
 fun quoteBuildConfig(value: String): String =
     "\"" + value.replace("\\", "\\\\").replace("\"", "\\\"") + "\""
 
-val devApiUrl = envValue("ksae.api.dev", "http://10.0.2.2:8000")
-val prodApiUrl = envValue("ksae.api.prod", "")
+val debugApiUrl = envValue("ksae.api.debug", "http://10.0.2.2:8000")
+val releaseApiUrl = envValue("ksae.api.release", "")
 
 android {
     namespace = "com.ksaetone.app"
@@ -40,24 +40,16 @@ android {
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
 
-    flavorDimensions += "environment"
-    productFlavors {
-        create("dev") {
-            dimension = "environment"
-            applicationIdSuffix = ".dev"
-            versionNameSuffix = "-dev"
-            buildConfigField("String", "API_BASE_URL", quoteBuildConfig(devApiUrl))
+    buildTypes {
+        debug {
+            applicationIdSuffix = ".debug"
+            versionNameSuffix = "-debug"
+            buildConfigField("String", "API_BASE_URL", quoteBuildConfig(debugApiUrl))
             buildConfigField("boolean", "ALLOW_CUSTOM_API_URL", "true")
         }
-        create("prod") {
-            dimension = "environment"
-            buildConfigField("String", "API_BASE_URL", quoteBuildConfig(prodApiUrl))
-            buildConfigField("boolean", "ALLOW_CUSTOM_API_URL", "false")
-        }
-    }
-
-    buildTypes {
         release {
+            buildConfigField("String", "API_BASE_URL", quoteBuildConfig(releaseApiUrl))
+            buildConfigField("boolean", "ALLOW_CUSTOM_API_URL", "false")
             optimization {
                 enable = true
                 packageScope = setOf("androidx.**", "kotlin.**", "kotlinx.**")

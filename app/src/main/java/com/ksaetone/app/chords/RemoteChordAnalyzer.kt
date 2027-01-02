@@ -54,7 +54,7 @@ data class RemoteAnalysisResult(
     val chords: List<ChordSegment>,
 )
 
-/** Picks the API base URL, honoring a custom override only in builds that allow it (`dev`). */
+/** Picks the API base URL, honoring a custom override only in builds that allow it (`debug`). */
 fun effectiveApiBaseUrl(
     customUrl: String,
     defaultUrl: String = BuildConfig.API_BASE_URL,
@@ -143,7 +143,7 @@ internal fun parseAnalyzeResponse(json: String): RemoteAnalysisResult {
 }
 
 /**
- * Checks whether the device has a usable network connection. In `dev` builds, Wi-Fi and Ethernet
+ * Checks whether the device has a usable network connection. In `debug` builds, Wi-Fi and Ethernet
  * without internet validation still count so local PC servers on the LAN remain reachable.
  */
 fun hasInternetConnection(

@@ -40,15 +40,15 @@ screen says so. Keep that notice whenever chords do not come from the song.
 
 You need the Android SDK with platform 37, found through `ANDROID_HOME` or `sdk.dir` in
 `local.properties`. Gradle runs on Java 25, which it downloads if it is missing. Optional API URLs
-for `dev` and `prod` flavors can be set in `local.properties` via `ksae.api.dev` (defaults to
-`http://10.0.2.2:8000`) and `ksae.api.prod` (defaults to empty / HTTPS only).
+for `debug` and `release` builds can be set in `local.properties` via `ksae.api.debug` (defaults to
+`http://10.0.2.2:8000`) and `ksae.api.release` (defaults to empty / HTTPS only).
 
 ```sh
-sh ./gradlew :app:assembleDevDebug            # build dev flavor (com.ksaetone.app.dev)
-sh ./gradlew :app:testDevDebugUnitTest        # tests in app/src/test, no device needed
-sh ./gradlew :app:lintDevDebug                # Android lint
-sh ./gradlew :app:assembleProdRelease         # optimized prod release build (com.ksaetone.app)
-sh ./gradlew :app:connectedDevDebugAndroidTest # tests in app/src/androidTest, on a device or emulator
+sh ./gradlew :app:assembleDebug              # build debug (com.ksaetone.app.debug)
+sh ./gradlew :app:testDebugUnitTest          # tests in app/src/test, no device needed
+sh ./gradlew :app:lintDebug                  # Android lint
+sh ./gradlew :app:assembleRelease            # optimized release build (com.ksaetone.app)
+sh ./gradlew :app:connectedDebugAndroidTest  # tests in app/src/androidTest, on a device or emulator
 ```
 
 - `gradlew` is not marked executable in git, so start it with `sh`. On Windows, use `gradlew.bat`.
