@@ -5,8 +5,13 @@ tabs: choose a song, play it and follow its chords; tune a guitar; or open a too
 chord library, which also checks how you play a chord.
 
 - `audio/` decodes a song to mono samples at the rate the model needs, records the microphone, and
-  synthesizes tuner/chord tones and metronome clicks (`Metronome.kt`).
-- `chords/` turns those samples into timed chords.
+  synthesizes Acoustic/Electric Karplus–Strong guitar tones (`TunerSounds.kt`), optional recorded
+  guitar samples from `app/src/main/assets/guitar_sounds/` (`GuitarSampleBank.kt`), and metronome
+  clicks (`Metronome.kt`).
+- `chords/` turns those samples into timed chords (`OnnxChordDetector.kt` supports both legacy
+  25-class models and structured `root_logits`/`quality_logits`/`bass_logits` Basic/Rich models;
+  `RemoteChordAnalyzer.kt` adds `Auto` / `Offline` / `Online` routing to `ksae-tone-ai` PR #5's
+  FastAPI `GET /health` and `POST /analyze`).
   It also has the finger shapes of the chord library, transpose/capo helpers (`ChordTranspose.kt`),
   A–B section loop state (`SongLoop.kt`), cached recent songs (`RecentSong.kt`),
   chord-progression drills (`ChordTrainer.kt`), and `NoteDetector`, which finds the notes of a strum
@@ -21,7 +26,8 @@ chord library, which also checks how you play a chord.
   `TunerScreen` connects them.
 - `MicrophoneAccess.kt` asks for the microphone, for the tuner and the chord check. The sound is
   never stored or sent anywhere.
-- `GuitarSettings` keeps what the user has set. The settings page opens from the gear on every tab.
+- `GuitarSettings` keeps what the user has set, and `AppLanguage.kt` handles System / English /
+  Khmer (`values-km/`) language switching. The settings page opens from the gear on every tab.
 - `art/logo.py` draws the app's logo and makes the launcher icon. Change the logo there, not in the
   files it makes. The guitars do not have the logo on them.
 
@@ -34,12 +40,15 @@ screen says so. Keep that notice whenever chords do not come from the song.
 ## Set up and check
 
 You need the Android SDK with platform 37, found through `ANDROID_HOME` or `sdk.dir` in
-`local.properties`. Gradle runs on Java 25, which it downloads if it is missing.
+`local.properties`. Gradle runs on Java 25, which it downloads if it is missing. Optional API URLs
+for `debug` and `release` builds can be set in `local.properties` via `ksae.api.debug` (defaults to
+`http://10.0.2.2:8000`) and `ksae.api.release` (defaults to empty / HTTPS only).
 
 ```sh
-sh ./gradlew :app:assembleDebug              # build
+sh ./gradlew :app:assembleDebug              # build debug (com.ksaetone.app.debug)
 sh ./gradlew :app:testDebugUnitTest          # tests in app/src/test, no device needed
 sh ./gradlew :app:lintDebug                  # Android lint
+sh ./gradlew :app:assembleRelease            # optimized release build (com.ksaetone.app)
 sh ./gradlew :app:connectedDebugAndroidTest  # tests in app/src/androidTest, on a device or emulator
 ```
 

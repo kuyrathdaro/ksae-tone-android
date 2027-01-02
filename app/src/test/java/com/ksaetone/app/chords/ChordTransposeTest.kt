@@ -17,6 +17,9 @@ class ChordTransposeTest {
     fun chordForCapoHandlesNoChordAndUnknownLabels() {
         assertEquals(findChord("C"), chordForCapo("C", 0))
         assertEquals(findChord("Em"), chordForCapo("F#m", 2))
+        assertEquals(findChord("G"), chordForCapo("G/B", 0))
+        assertEquals(findChord("F"), chordForCapo("G/B", 2))
+        assertEquals("F/A", transposeChordLabel("G/B", 2, Spelling.Sharps))
         assertNull(chordForCapo(NO_CHORD, 3))
         assertNull(chordForCapo("Cdim", 2))
         assertNull(chordForCapo("???", 1))

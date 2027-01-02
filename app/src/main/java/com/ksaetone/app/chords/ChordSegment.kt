@@ -1,7 +1,15 @@
 package com.ksaetone.app.chords
 
-/** One chord and when it sounds. [chord] is a model label such as `C`, `F#m` or [NO_CHORD]. */
-data class ChordSegment(val startSeconds: Double, val endSeconds: Double, val chord: String)
+/**
+ * One chord and when it sounds. [chord] is the Basic label (`C`, `F#m`, or [NO_CHORD]);
+ * [richChord] holds the full quality and slash bass (`Cmaj7`, `G/B`, `Bm7b5`) when available.
+ */
+data class ChordSegment(
+    val startSeconds: Double,
+    val endSeconds: Double,
+    val chord: String,
+    val richChord: String = chord,
+)
 
 const val NO_CHORD = "N"
 
@@ -36,6 +44,76 @@ fun segmentsFromFrames(
         val end = starts.getOrNull(i + 1)?.let { seconds(it.first) } ?: songSeconds
         ChordSegment(seconds(frame), end, chord)
     }
+}
+
+/**
+ * Groups aligned Basic and Rich frame predictions into gapless [ChordSegment]s, absorbing
+ * transient segments shorter than [minDuration] into their longer neighbor (mirroring
+ * `ksae_tone.decode.merge_segments`).
+ */
+internal fun segmentsFromStructuredFrames(
+    basicLabels: List<String>,
+    richLabels: List<String>,
+    frameSeconds: Double,
+    songSeconds: Double,
+    minDuration: Double = 0.35,
+): List<ChordSegment> {
+    val count = minOf(basicLabels.size, richLabels.size)
+    if (count == 0 || songSeconds <= 0.0) return emptyList()
+
+    var segments = mutableListOf<ChordSegment>()
+    var runStart = 0
+    for (i in 1..count) {
+        if (i < count &&
+            basicLabels[i] == basicLabels[runStart] &&
+            richLabels[i] == richLabels[runStart]
+        ) {
+            continue
+        }
+        val start = if (runStart == 0) 0.0 else minOf(songSeconds, (runStart - 0.5) * frameSeconds)
+        val end = if (i == count) songSeconds else minOf(songSeconds, (i - 0.5) * frameSeconds)
+        segments += ChordSegment(start, end, basicLabels[runStart], richLabels[runStart])
+        runStart = i
+    }
+
+    if (minDuration > 0.0) {
+        while (segments.size > 1) {
+            val shortest = segments.indices.minBy { segments[it].endSeconds - segments[it].startSeconds }
+            val shortestSeg = segments[shortest]
+            if (shortestSeg.endSeconds - shortestSeg.startSeconds >= minDuration) break
+            segments.removeAt(shortest)
+            val leftLen = if (shortest > 0) {
+                segments[shortest - 1].endSeconds - segments[shortest - 1].startSeconds
+            } else {
+                -1.0
+            }
+            val rightLen = if (shortest < segments.size) {
+                segments[shortest].endSeconds - segments[shortest].startSeconds
+            } else {
+                -1.0
+            }
+            if (leftLen >= rightLen) {
+                segments[shortest - 1] = segments[shortest - 1].copy(endSeconds = shortestSeg.endSeconds)
+            } else {
+                segments[shortest] = segments[shortest].copy(startSeconds = shortestSeg.startSeconds)
+            }
+            segments = coalesceSegments(segments)
+        }
+    }
+    return segments
+}
+
+private fun coalesceSegments(segments: List<ChordSegment>): MutableList<ChordSegment> {
+    val merged = mutableListOf<ChordSegment>()
+    for (seg in segments) {
+        val last = merged.lastOrNull()
+        if (last != null && last.chord == seg.chord && last.richChord == seg.richChord) {
+            merged[merged.lastIndex] = last.copy(endSeconds = seg.endSeconds)
+        } else {
+            merged += seg
+        }
+    }
+    return merged
 }
 
 /** Index of the segment that sounds at [seconds], or -1 when there are none. */

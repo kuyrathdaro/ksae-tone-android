@@ -1,6 +1,7 @@
 package com.ksaetone.app
 
 import android.Manifest
+import android.content.Context
 import android.graphics.Color
 import android.os.Bundle
 import androidx.activity.ComponentActivity
@@ -29,6 +30,9 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
+import com.ksaetone.app.audio.initGuitarSamples
+import com.ksaetone.app.chords.AnalysisMode
+import com.ksaetone.app.chords.effectiveApiBaseUrl
 import com.ksaetone.app.tuner.SettingsPage
 import com.ksaetone.app.tuner.TuningPage
 import com.ksaetone.app.ui.theme.KsaeToneTheme
@@ -36,17 +40,31 @@ import com.ksaetone.app.ui.theme.KsaeToneTheme
 class MainActivity : ComponentActivity() {
     private val viewModel: SongViewModel by viewModels()
 
+    override fun attachBaseContext(newBase: Context) {
+        super.attachBaseContext(wrapLanguageContext(newBase))
+    }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        initGuitarSamples(applicationContext)
         // White icons in the system bars, as the app is always dark.
         val bars = SystemBarStyle.dark(Color.TRANSPARENT)
         enableEdgeToEdge(bars, bars)
         setContent {
             KsaeToneTheme {
+                val settings = rememberGuitarSettings()
+                val apiBaseUrl = effectiveApiBaseUrl(settings.customApiUrl)
                 val picker = rememberLauncherForActivityResult(
                     ActivityResultContracts.OpenDocument()
-                ) { uri -> uri?.let(viewModel::open) }
-                val settings = rememberGuitarSettings()
+                ) { uri ->
+                    uri?.let {
+                        viewModel.open(it, settings.analysisMode, apiBaseUrl, settings.clientId)
+                    }
+                }
+                val onAnalysisModeChange = { mode: AnalysisMode ->
+                    settings.analysisMode = mode
+                    viewModel.reanalyzeIfLoaded(mode, apiBaseUrl, settings.clientId)
+                }
                 val savedTabs = rememberSaveableStateHolder()
                 var tab by rememberSaveable { mutableStateOf(Tab.Song) }
                 var isInSettings by rememberSaveable { mutableStateOf(false) }
@@ -81,9 +99,17 @@ class MainActivity : ComponentActivity() {
                             tuning = settings.tuning,
                             a4 = settings.a4,
                             hasChime = settings.hasChime,
+                            language = currentAppLanguage(this@MainActivity),
+                            analysisMode = settings.analysisMode,
+                            allowCustomApiUrl = BuildConfig.ALLOW_CUSTOM_API_URL,
+                            customApiUrl = settings.customApiUrl,
+                            defaultApiUrl = BuildConfig.API_BASE_URL,
                             onTuningClick = { isChoosingTuning = true },
                             onA4Change = { settings.a4 = it },
                             onChimeChange = { settings.hasChime = it },
+                            onLanguageChange = { applyAppLanguage(this@MainActivity, it) },
+                            onAnalysisModeChange = onAnalysisModeChange,
+                            onCustomApiUrlChange = { settings.customApiUrl = it.trim() },
                             onBack = { isInSettings = false },
                             modifier = modifier,
                         )
@@ -93,7 +119,8 @@ class MainActivity : ComponentActivity() {
                             TabContent(
                                 tab,
                                 settings,
-                                onChooseSong = { picker.launch(arrayOf("audio/*")) },
+                                onAnalysisModeChange = onAnalysisModeChange,
+                                onChooseSong = { picker.launch(arrayOf("audio/*", "video/*")) },
                                 onTuningClick = { isChoosingTuning = true },
                                 onSettingsClick = { isInSettings = true },
                                 modifier,
@@ -109,6 +136,7 @@ class MainActivity : ComponentActivity() {
     private fun TabContent(
         tab: Tab,
         settings: GuitarSettings,
+        onAnalysisModeChange: (AnalysisMode) -> Unit,
         onChooseSong: () -> Unit,
         onTuningClick: () -> Unit,
         onSettingsClick: () -> Unit,
@@ -127,6 +155,7 @@ class MainActivity : ComponentActivity() {
                 recentSongs = viewModel.recentSongs,
                 currentUri = viewModel.currentUri,
                 spelling = settings.spelling,
+                analysisMode = settings.analysisMode,
                 position = { viewModel.positionSeconds },
                 onChooseSong = onChooseSong,
                 onTogglePlay = viewModel::togglePlay,
@@ -135,8 +164,11 @@ class MainActivity : ComponentActivity() {
                 onCapoChange = viewModel::setCapo,
                 onToggleLoop = viewModel::toggleLoop,
                 onClearLoop = viewModel::clearLoop,
-                onOpenRecent = viewModel::openRecent,
+                onOpenRecent = {
+                    viewModel.openRecent(it, settings.analysisMode, apiBaseUrl, settings.clientId)
+                },
                 onRemoveRecent = viewModel::removeRecent,
+                onAnalysisModeChange = onAnalysisModeChange,
                 onSettingsClick = onSettingsClick,
                 modifier = modifier,
             )

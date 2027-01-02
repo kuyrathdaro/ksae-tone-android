@@ -117,4 +117,35 @@ class RecentSongTest {
                 .canReuseChords(detectorIsSample = false)
         )
     }
+
+    @Test
+    fun preservesRichChordsAndOnlineSourceAcrossModes() {
+        val rich = listOf(
+            ChordSegment(0.0, 2.0, "G", "G/B"),
+            ChordSegment(2.0, 4.0, "Am", "Am"),
+        )
+        val original = listOf(
+            RecentSong(
+                uri = "content://songs/online",
+                title = "Online Song",
+                seconds = 4.0,
+                chords = rich,
+                isSample = false,
+                isOnline = true,
+            ),
+        )
+        val decoded = decodeRecentSongs(encodeRecentSongs(original))
+        assertEquals(original, decoded)
+        assertTrue(decoded[0].canReuseChords(detectorIsSample = true, mode = AnalysisMode.Online, onlineAvailable = true))
+        assertTrue(decoded[0].canReuseChords(detectorIsSample = true, mode = AnalysisMode.Offline, onlineAvailable = false))
+
+        val sample = song("content://sample", isSample = true)
+        assertFalse(sample.canReuseChords(detectorIsSample = true, mode = AnalysisMode.Online, onlineAvailable = true))
+        assertFalse(sample.canReuseChords(detectorIsSample = true, mode = AnalysisMode.Auto, onlineAvailable = true))
+        assertTrue(sample.canReuseChords(detectorIsSample = true, mode = AnalysisMode.Auto, onlineAvailable = false))
+
+        val onDevice = song("content://device", isSample = false)
+        assertFalse(onDevice.canReuseChords(detectorIsSample = false, mode = AnalysisMode.Online, onlineAvailable = true))
+        assertTrue(onDevice.canReuseChords(detectorIsSample = false, mode = AnalysisMode.Auto, onlineAvailable = true))
+    }
 }

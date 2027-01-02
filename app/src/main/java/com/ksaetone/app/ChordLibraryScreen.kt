@@ -157,7 +157,7 @@ fun ChordLibraryScreen(
                                 sound?.cancel()
                                 val notes = pages.current.notes().filterNotNull()
                                     .map { noteFrequency(it + shift, settings.a4) }
-                                sound = scope.launch { playStrum(notes) }
+                                sound = scope.launch { playStrum(notes, settings.type) }
                             },
                             onCheck = {
                                 // The microphone would hear it.

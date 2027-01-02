@@ -19,13 +19,25 @@ data class RecentSong(
     val capo: Int = 0,
     val speed: Float = 1f,
     val openedAtMillis: Long = 0L,
+    val isOnline: Boolean = false,
 ) {
     /**
-     * Reuses cached chords only when non-empty and produced by the same kind of detector (so
-     * adding a trained ONNX model automatically refreshes older sample entries).
+     * Reuses cached chords only when non-empty and compatible with the active detector/mode
+     * (real online chords are always reused; older sample entries refresh when online or when a
+     * trained ONNX model is bundled).
      */
-    fun canReuseChords(detectorIsSample: Boolean): Boolean =
-        chords.isNotEmpty() && isSample == detectorIsSample
+    fun canReuseChords(
+        detectorIsSample: Boolean,
+        mode: AnalysisMode = AnalysisMode.Offline,
+        onlineAvailable: Boolean = false,
+    ): Boolean {
+        if (chords.isEmpty()) return false
+        if (isOnline) return true
+        if (isSample) {
+            return mode != AnalysisMode.Online && !onlineAvailable && detectorIsSample
+        }
+        return mode != AnalysisMode.Online && !detectorIsSample
+    }
 }
 
 /** Places [song] at the front of the list, deduplicating by URI and capping at [maxItems]. */
@@ -54,6 +66,7 @@ fun encodeRecentSongs(songs: List<RecentSong>): String {
                 .put(segment.startSeconds)
                 .put(segment.endSeconds)
                 .put(segment.chord)
+            if (segment.richChord != segment.chord) tuple.put(segment.richChord)
             chordsArray.put(tuple)
         }
         val item = JSONObject()
@@ -61,6 +74,7 @@ fun encodeRecentSongs(songs: List<RecentSong>): String {
             .put("title", song.title)
             .put("seconds", song.seconds)
             .put("isSample", song.isSample)
+            .put("isOnline", song.isOnline)
             .put("capo", song.capo.coerceIn(0, MAX_CAPO))
             .put("speed", song.speed.coerceIn(MIN_SAVED_SPEED, MAX_SAVED_SPEED).toDouble())
             .put("openedAtMillis", song.openedAtMillis)
@@ -89,6 +103,7 @@ fun decodeRecentSongs(json: String): List<RecentSong> {
                 continue
             }
             val isSample = obj.optBoolean("isSample", true)
+            val isOnline = obj.optBoolean("isOnline", false)
             val capo = obj.optInt("capo", 0).coerceIn(0, MAX_CAPO)
             val speedRaw = obj.optDouble("speed", 1.0)
             val speed = if (speedRaw.isFinite()) {
@@ -107,6 +122,7 @@ fun decodeRecentSongs(json: String): List<RecentSong> {
                 capo = capo,
                 speed = speed,
                 openedAtMillis = openedAtMillis,
+                isOnline = isOnline,
             )
         } catch (_: Exception) {
             null
@@ -128,7 +144,12 @@ private fun decodeSegments(array: JSONArray?): List<ChordSegment> {
         if (!start.isFinite() || !end.isFinite() || start < 0.0 || end < start || chord.isEmpty()) {
             continue
         }
-        segments += ChordSegment(start, end, chord)
+        val richChord = if (tuple.length() >= 4 && !tuple.isNull(3)) {
+            tuple.optString(3, "").ifEmpty { chord }
+        } else {
+            chord
+        }
+        segments += ChordSegment(start, end, chord, richChord)
     }
     return segments
 }

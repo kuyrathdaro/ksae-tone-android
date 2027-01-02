@@ -1,7 +1,28 @@
+import java.util.Properties
+
 plugins {
     alias(libs.plugins.android.application)
     alias(libs.plugins.kotlin.compose)
 }
+
+val localPropertiesText = providers
+    .fileContents(rootProject.layout.projectDirectory.file("local.properties"))
+    .asText
+    .orNull
+val localProperties = Properties().apply {
+    if (localPropertiesText != null) load(localPropertiesText.reader())
+}
+
+fun envValue(key: String, default: String): String =
+    providers.gradleProperty(key).orNull?.trim()?.takeIf { it.isNotEmpty() }
+        ?: localProperties.getProperty(key)?.trim()?.takeIf { it.isNotEmpty() }
+        ?: default
+
+fun quoteBuildConfig(value: String): String =
+    "\"" + value.replace("\\", "\\\\").replace("\"", "\\\"") + "\""
+
+val debugApiUrl = envValue("ksae.api.debug", "http://10.0.2.2:8000")
+val releaseApiUrl = envValue("ksae.api.release", "")
 
 android {
     namespace = "com.ksaetone.app"
@@ -20,7 +41,15 @@ android {
     }
 
     buildTypes {
+        debug {
+            applicationIdSuffix = ".debug"
+            versionNameSuffix = "-debug"
+            buildConfigField("String", "API_BASE_URL", quoteBuildConfig(debugApiUrl))
+            buildConfigField("boolean", "ALLOW_CUSTOM_API_URL", "true")
+        }
         release {
+            buildConfigField("String", "API_BASE_URL", quoteBuildConfig(releaseApiUrl))
+            buildConfigField("boolean", "ALLOW_CUSTOM_API_URL", "false")
             optimization {
                 enable = true
                 packageScope = setOf("androidx.**", "kotlin.**", "kotlinx.**")
@@ -32,6 +61,7 @@ android {
         targetCompatibility = JavaVersion.VERSION_11
     }
     buildFeatures {
+        buildConfig = true
         compose = true
     }
 }

@@ -157,7 +157,7 @@ fun TunerScreen(
             onPegClick = { string ->
                 choose(string)
                 val frequency = settings.tuning.frequency(string, settings.a4)
-                playSound { playReferenceTone(frequency) }
+                playSound { playReferenceTone(frequency, settings.type) }
             },
             onAutoChange = { auto ->
                 choose(if (auto) null else reading?.string ?: GuitarString.LowE)

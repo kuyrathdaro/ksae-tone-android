@@ -23,14 +23,20 @@ import androidx.media3.common.Player
 import androidx.media3.exoplayer.ExoPlayer
 import com.ksaetone.app.audio.SongDecoder
 import com.ksaetone.app.audio.SongTooLongException
+import com.ksaetone.app.chords.AnalysisMode
 import com.ksaetone.app.chords.ChordSegment
 import com.ksaetone.app.chords.MAX_CAPO
 import com.ksaetone.app.chords.RecentSong
+import com.ksaetone.app.chords.RemoteAnalysisException
+import com.ksaetone.app.chords.RemoteChordAnalyzer
+import com.ksaetone.app.chords.RemoteError
 import com.ksaetone.app.chords.SongLoop
 import com.ksaetone.app.chords.createChordDetector
 import com.ksaetone.app.chords.decodeRecentSongs
 import com.ksaetone.app.chords.encodeRecentSongs
 import com.ksaetone.app.chords.hasChordModel
+import com.ksaetone.app.chords.hasInternetConnection
+import com.ksaetone.app.chords.normalizeBaseUrl
 import com.ksaetone.app.chords.removeRecent
 import com.ksaetone.app.chords.updatePractice
 import com.ksaetone.app.chords.upsertRecent
@@ -44,15 +50,18 @@ import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 
+enum class ChordSource { Online, OnDevice, Sample }
+
 sealed interface SongState {
     data object Empty : SongState
-    data class Analyzing(val title: String) : SongState
+    data class Analyzing(val title: String, val isOnline: Boolean = false) : SongState
     data class Failed(@param:StringRes val message: Int) : SongState
     data class Ready(
         val title: String,
         val seconds: Double,
         val chords: List<ChordSegment>,
         val isSample: Boolean,
+        val source: ChordSource = if (isSample) ChordSource.Sample else ChordSource.OnDevice,
     ) : SongState
 }
 
@@ -86,11 +95,13 @@ class SongViewModel(application: Application) : AndroidViewModel(application) {
     }
 
     private val decoder = SongDecoder(application)
+    private val remoteAnalyzer = RemoteChordAnalyzer(application)
     private val detectorLazy = lazy { createChordDetector(application) }
     private val detector get() = detectorLazy.value
     private var analysis: Job? = null
     private var loopWatcher: Job? = null
     private val analysisMutex = Mutex()
+    private var lastUri: Uri? = null
 
     private val playerLazy = lazy {
         ExoPlayer.Builder(application)
@@ -138,7 +149,14 @@ class SongViewModel(application: Application) : AndroidViewModel(application) {
     val positionSeconds: Double
         get() = if (playerLazy.isInitialized()) player.currentPosition / 1000.0 else 0.0
 
-    fun open(uri: Uri) {
+    fun open(
+        uri: Uri,
+        mode: AnalysisMode = AnalysisMode.Auto,
+        apiBaseUrl: String = "",
+        clientId: String = "",
+        forceReanalyze: Boolean = false,
+    ) {
+        lastUri = uri
         analysis?.cancel()
         loopWatcher?.cancel()
         loopState = SongLoop()
@@ -157,58 +175,93 @@ class SongViewModel(application: Application) : AndroidViewModel(application) {
             state = SongState.Analyzing("")
             // Serialize analyses so two full-song buffers and ONNX runs never overlap.
             analysisMutex.withLock {
-                state = try {
+                var restoredCapo = 0
+                var restoredSpeed = 1f
+                val result = try {
                     recentsLoaded.join()
                     val existing = recentSongsState.find { it.uri == uriString }
-                    val restoredCapo = (existing?.capo ?: 0).coerceIn(0, MAX_CAPO)
-                    val restoredSpeed = (existing?.speed ?: 1f).coerceIn(0.5f, 1.5f)
+                    restoredCapo = (existing?.capo ?: 0).coerceIn(0, MAX_CAPO)
+                    restoredSpeed = (existing?.speed ?: 1f).coerceIn(0.5f, 1.5f)
                     val expectsSample = !hasChordModel(getApplication())
+                    val normalizedUrl = normalizeBaseUrl(apiBaseUrl)
+                    val onlineAvailable =
+                        normalizedUrl != null && hasInternetConnection(getApplication())
 
-                    val ready = if (existing != null && existing.canReuseChords(expectsSample)) {
+                    if (!forceReanalyze &&
+                        existing != null &&
+                        existing.canReuseChords(expectsSample, mode, onlineAvailable)
+                    ) {
                         val readable = withContext(Dispatchers.IO) { canReadUri(uri) }
                         if (!readable) throw IOException("Song file is no longer accessible")
-                        val title = withContext(Dispatchers.IO) {
-                            titleOf(uri).ifBlank { existing.title }
-                        }
+                        val meta = withContext(Dispatchers.IO) { metadataOf(uri) }
                         SongState.Ready(
-                            title = title,
+                            title = meta.title.ifBlank { existing.title },
                             seconds = existing.seconds,
                             chords = existing.chords,
                             isSample = existing.isSample,
+                            source = when {
+                                existing.isSample -> ChordSource.Sample
+                                existing.isOnline -> ChordSource.Online
+                                else -> ChordSource.OnDevice
+                            },
                         )
                     } else {
-                        val title = withContext(Dispatchers.IO) { titleOf(uri) }
-                        state = SongState.Analyzing(title)
-                        withContext(Dispatchers.Default) {
-                            val audio = decoder.decode(uri, detector.sampleRate)
-                            SongState.Ready(
-                                title = title,
-                                seconds = audio.size.toDouble() / detector.sampleRate,
-                                chords = detector.detect(audio),
-                                isSample = detector.isSample,
-                            )
+                        val meta = withContext(Dispatchers.IO) { metadataOf(uri) }
+                        state = SongState.Analyzing(meta.title)
+                        when (mode) {
+                            AnalysisMode.Offline -> analyzeOnDevice(uri, meta.title)
+
+                            AnalysisMode.Online -> {
+                                when {
+                                    normalizedUrl == null ->
+                                        SongState.Failed(R.string.error_server_not_configured)
+
+                                    !onlineAvailable ->
+                                        SongState.Failed(R.string.error_offline)
+
+                                    else -> analyzeOnline(uri, meta, normalizedUrl, clientId)
+                                }
+                            }
+
+                            AnalysisMode.Auto -> {
+                                var remoteReady: SongState.Ready? = null
+                                if (onlineAvailable &&
+                                    normalizedUrl != null &&
+                                    remoteAnalyzer.isServerReady(normalizedUrl)
+                                ) {
+                                    state = SongState.Analyzing(meta.title, isOnline = true)
+                                    remoteReady = try {
+                                        val remote = remoteAnalyzer.analyze(
+                                            baseUrl = normalizedUrl,
+                                            uri = uri,
+                                            displayName = meta.displayName,
+                                            mimeType = meta.mimeType,
+                                            title = meta.title,
+                                            clientId = clientId,
+                                        )
+                                        SongState.Ready(
+                                            title = meta.title,
+                                            seconds = remote.durationSeconds,
+                                            chords = remote.chords,
+                                            isSample = false,
+                                            source = ChordSource.Online,
+                                        )
+                                    } catch (e: CancellationException) {
+                                        throw e
+                                    } catch (e: Exception) {
+                                        Log.w(TAG, "Online analysis failed; falling back to device", e)
+                                        null
+                                    }
+                                }
+                                if (remoteReady != null) {
+                                    remoteReady
+                                } else {
+                                    state = SongState.Analyzing(meta.title, isOnline = false)
+                                    analyzeOnDevice(uri, meta.title)
+                                }
+                            }
                         }
                     }
-
-                    player.setMediaItem(MediaItem.fromUri(uri))
-                    speedState = restoredSpeed
-                    capoState = restoredCapo
-                    player.setPlaybackSpeed(restoredSpeed)
-                    player.prepare()
-                    recentSongsState = recentSongsState.upsertRecent(
-                        RecentSong(
-                            uri = uriString,
-                            title = ready.title,
-                            seconds = ready.seconds,
-                            chords = ready.chords,
-                            isSample = ready.isSample,
-                            capo = restoredCapo,
-                            speed = restoredSpeed,
-                            openedAtMillis = System.currentTimeMillis(),
-                        )
-                    )
-                    persistRecentSongs()
-                    ready
                 } catch (e: CancellationException) {
                     throw e
                 } catch (e: SongTooLongException) {
@@ -217,15 +270,102 @@ class SongViewModel(application: Application) : AndroidViewModel(application) {
                     Log.w(TAG, "Could not analyze the song", e)
                     SongState.Failed(R.string.error_cannot_read)
                 }
+                if (result is SongState.Ready) {
+                    player.setMediaItem(MediaItem.fromUri(uri))
+                    speedState = restoredSpeed
+                    capoState = restoredCapo
+                    player.setPlaybackSpeed(restoredSpeed)
+                    player.prepare()
+                    recentSongsState = recentSongsState.upsertRecent(
+                        RecentSong(
+                            uri = uriString,
+                            title = result.title,
+                            seconds = result.seconds,
+                            chords = result.chords,
+                            isSample = result.isSample,
+                            capo = restoredCapo,
+                            speed = restoredSpeed,
+                            openedAtMillis = System.currentTimeMillis(),
+                            isOnline = result.source == ChordSource.Online,
+                        )
+                    )
+                    persistRecentSongs()
+                }
+                state = result
             }
         }
     }
 
-    fun openRecent(song: RecentSong) = open(Uri.parse(song.uri))
+    fun openRecent(
+        song: RecentSong,
+        mode: AnalysisMode = AnalysisMode.Auto,
+        apiBaseUrl: String = "",
+        clientId: String = "",
+    ) = open(Uri.parse(song.uri), mode, apiBaseUrl, clientId)
 
     fun removeRecent(uri: String) {
         recentSongsState = recentSongsState.removeRecent(uri)
         persistRecentSongs()
+    }
+
+    fun reanalyzeIfLoaded(mode: AnalysisMode, apiBaseUrl: String, clientId: String) {
+        val uri = lastUri ?: return
+        if (state is SongState.Ready || state is SongState.Failed) {
+            open(uri, mode, apiBaseUrl, clientId, forceReanalyze = true)
+        }
+    }
+
+    private suspend fun analyzeOnDevice(uri: Uri, title: String): SongState.Ready =
+        withContext(Dispatchers.Default) {
+            val audio = decoder.decode(uri, detector.sampleRate)
+            SongState.Ready(
+                title = title,
+                seconds = audio.size.toDouble() / detector.sampleRate,
+                chords = detector.detect(audio),
+                isSample = detector.isSample,
+                source = if (detector.isSample) ChordSource.Sample else ChordSource.OnDevice,
+            )
+        }
+
+    private suspend fun analyzeOnline(
+        uri: Uri,
+        meta: SongMetadata,
+        baseUrl: String,
+        clientId: String,
+    ): SongState {
+        state = SongState.Analyzing(meta.title, isOnline = true)
+        return try {
+            val remote = remoteAnalyzer.analyze(
+                baseUrl = baseUrl,
+                uri = uri,
+                displayName = meta.displayName,
+                mimeType = meta.mimeType,
+                title = meta.title,
+                clientId = clientId,
+            )
+            SongState.Ready(
+                title = meta.title,
+                seconds = remote.durationSeconds,
+                chords = remote.chords,
+                isSample = false,
+                source = ChordSource.Online,
+            )
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: RemoteAnalysisException) {
+            Log.w(TAG, "Online analysis error: ${e.error}", e)
+            val message = when (e.error) {
+                RemoteError.FileTooLarge -> R.string.error_file_too_large
+                RemoteError.QuotaExceeded -> R.string.error_daily_limit
+                RemoteError.ServiceUnavailable,
+                RemoteError.ServerError,
+                -> R.string.error_server_unavailable
+            }
+            SongState.Failed(message)
+        } catch (e: IOException) {
+            Log.w(TAG, "Online analysis unreachable", e)
+            SongState.Failed(R.string.error_server_unavailable)
+        }
     }
 
     fun togglePlay() {
@@ -335,12 +475,21 @@ class SongViewModel(application: Application) : AndroidViewModel(application) {
         false
     }
 
-    private fun titleOf(uri: Uri): String {
-        val name = getApplication<Application>().contentResolver
+    private fun metadataOf(uri: Uri): SongMetadata {
+        val resolver = getApplication<Application>().contentResolver
+        val displayName = resolver
             .query(uri, arrayOf(OpenableColumns.DISPLAY_NAME), null, null, null)
             ?.use { if (it.moveToFirst()) it.getString(0) else null }
-        return (name ?: uri.lastPathSegment.orEmpty()).substringBeforeLast('.')
+        val mimeType = resolver.getType(uri)
+        val title = (displayName ?: uri.lastPathSegment.orEmpty()).substringBeforeLast('.')
+        return SongMetadata(title = title, displayName = displayName, mimeType = mimeType)
     }
+
+    private data class SongMetadata(
+        val title: String,
+        val displayName: String?,
+        val mimeType: String?,
+    )
 
     private companion object {
         const val TAG = "SongViewModel"
