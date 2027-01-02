@@ -9,7 +9,9 @@ chord library, which also checks how you play a chord.
   guitar samples from `app/src/main/assets/guitar_sounds/` (`GuitarSampleBank.kt`), and metronome
   clicks (`Metronome.kt`).
 - `chords/` turns those samples into timed chords (`OnnxChordDetector.kt` supports both legacy
-  25-class models and structured `root_logits`/`quality_logits`/`bass_logits` Basic/Rich models).
+  25-class models and structured `root_logits`/`quality_logits`/`bass_logits` Basic/Rich models;
+  `RemoteChordAnalyzer.kt` adds `Auto` / `Offline` / `Online` routing to `ksae-tone-ai` PR #5's
+  FastAPI `GET /health` and `POST /analyze`).
   It also has the finger shapes of the chord library, transpose/capo helpers (`ChordTranspose.kt`),
   chord-progression drills (`ChordTrainer.kt`), and `NoteDetector`, which finds the notes of a strum
   by comparing spectra, without a model.
@@ -37,13 +39,16 @@ screen says so. Keep that notice whenever chords do not come from the song.
 ## Set up and check
 
 You need the Android SDK with platform 37, found through `ANDROID_HOME` or `sdk.dir` in
-`local.properties`. Gradle runs on Java 25, which it downloads if it is missing.
+`local.properties`. Gradle runs on Java 25, which it downloads if it is missing. Optional API URLs
+for `dev` and `prod` flavors can be set in `local.properties` via `ksae.api.dev` (defaults to
+`http://10.0.2.2:8000`) and `ksae.api.prod` (defaults to empty / HTTPS only).
 
 ```sh
-sh ./gradlew :app:assembleDebug              # build
-sh ./gradlew :app:testDebugUnitTest          # tests in app/src/test, no device needed
-sh ./gradlew :app:lintDebug                  # Android lint
-sh ./gradlew :app:connectedDebugAndroidTest  # tests in app/src/androidTest, on a device or emulator
+sh ./gradlew :app:assembleDevDebug            # build dev flavor (com.ksaetone.app.dev)
+sh ./gradlew :app:testDevDebugUnitTest        # tests in app/src/test, no device needed
+sh ./gradlew :app:lintDevDebug                # Android lint
+sh ./gradlew :app:assembleProdRelease         # optimized prod release build (com.ksaetone.app)
+sh ./gradlew :app:connectedDevDebugAndroidTest # tests in app/src/androidTest, on a device or emulator
 ```
 
 - `gradlew` is not marked executable in git, so start it with `sh`. On Windows, use `gradlew.bat`.
