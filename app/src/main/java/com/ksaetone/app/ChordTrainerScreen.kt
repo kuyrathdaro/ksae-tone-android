@@ -130,7 +130,7 @@ fun ChordTrainerScreen(
         onSound()
         val notes = latestSession.currentShape.notes().filterNotNull()
             .map { noteFrequency(it + shift, settings.a4) }
-        playSound { playStrum(notes) }
+        playSound { playStrum(notes, settings.type) }
     }
 
     val microphone = if (isPracticing) {
