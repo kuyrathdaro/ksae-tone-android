@@ -220,4 +220,27 @@
     <string name="requests_field_notes">Notes (optional)</string>
     <string name="requests_send">Submit</string>
     <string name="requests_error_limit">Daily song request limit reached. Try again tomorrow.</string>
+    <string name="ear_title">Ear Training</string>
+    <string name="ear_help">Identify chords and intervals by ear</string>
+    <string name="ear_mode_chords">Chords</string>
+    <string name="ear_mode_intervals">Intervals</string>
+    <string name="ear_prompt_chord">Which chord did you hear?</string>
+    <string name="ear_prompt_interval">Which interval did you hear?</string>
+    <string name="ear_play_again">Play again</string>
+    <string name="ear_next">Next</string>
+    <string name="ear_score_summary">%1$d/%2$d correct · Streak %3$d</string>
+    <string name="ear_correct">Correct!</string>
+    <string name="ear_wrong">Not quite — it was %1$s</string>
+    <string name="interval_m2">Minor 2nd (m2)</string>
+    <string name="interval_M2">Major 2nd (M2)</string>
+    <string name="interval_m3">Minor 3rd (m3)</string>
+    <string name="interval_M3">Major 3rd (M3)</string>
+    <string name="interval_P4">Perfect 4th (P4)</string>
+    <string name="interval_TT">Tritone (TT)</string>
+    <string name="interval_P5">Perfect 5th (P5)</string>
+    <string name="interval_m6">Minor 6th (m6)</string>
+    <string name="interval_M6">Major 6th (M6)</string>
+    <string name="interval_m7">Minor 7th (m7)</string>
+    <string name="interval_M7">Major 7th (M7)</string>
+    <string name="interval_P8">Octave (P8)</string>
 </resources>

@@ -220,4 +220,27 @@
     <string name="requests_field_notes">កំណត់ចំណាំ (មិនបង្ខំ)</string>
     <string name="requests_send">ផ្ញើសំណើ</string>
     <string name="requests_error_limit">បានដល់កម្រិតស្នើបទប្រចាំថ្ងៃហើយ។ សូមព្យាយាមម្ដងទៀតនៅថ្ងៃស្អែក។</string>
+    <string name="ear_title">ហាត់ត្រចៀកស្តាប់</string>
+    <string name="ear_help">ហាត់សម្គាល់អាក័រ និងចន្លោះសម្លេងដោយត្រចៀក</string>
+    <string name="ear_mode_chords">អាក័រ</string>
+    <string name="ear_mode_intervals">ចន្លោះសម្លេង</string>
+    <string name="ear_prompt_chord">តើអាក័រណាដែលអ្នកបានឮ?</string>
+    <string name="ear_prompt_interval">តើចន្លោះសម្លេងណាដែលអ្នកបានឮ?</string>
+    <string name="ear_play_again">ចាក់ម្ដងទៀត</string>
+    <string name="ear_next">បន្ទាប់</string>
+    <string name="ear_score_summary">ត្រូវ %1$d/%2$d · ជាប់ៗគ្នា %3$d</string>
+    <string name="ear_correct">ត្រឹមត្រូវ!</string>
+    <string name="ear_wrong">មិនត្រូវទេ — ចម្លើយគឺ %1$s</string>
+    <string name="interval_m2">ទី 2 តូច (m2)</string>
+    <string name="interval_M2">ទី 2 ធំ (M2)</string>
+    <string name="interval_m3">ទី 3 តូច (m3)</string>
+    <string name="interval_M3">ទី 3 ធំ (M3)</string>
+    <string name="interval_P4">ទី 4 ល្អឥតខ្ចោះ (P4)</string>
+    <string name="interval_TT">ត្រីតូន (TT)</string>
+    <string name="interval_P5">ទី 5 ល្អឥតខ្ចោះ (P5)</string>
+    <string name="interval_m6">ទី 6 តូច (m6)</string>
+    <string name="interval_M6">ទី 6 ធំ (M6)</string>
+    <string name="interval_m7">ទី 7 តូច (m7)</string>
+    <string name="interval_M7">ទី 7 ធំ (M7)</string>
+    <string name="interval_P8">អុកតាវ (P8)</string>
 </resources>

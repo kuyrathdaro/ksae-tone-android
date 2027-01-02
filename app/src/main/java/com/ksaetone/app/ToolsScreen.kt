@@ -39,6 +39,7 @@ import androidx.compose.ui.unit.dp
 import com.ksaetone.app.audio.DEFAULT_BPM
 import com.ksaetone.app.audio.TimeSignature
 import com.ksaetone.app.chords.ChordKind
+import com.ksaetone.app.chords.EarMode
 import com.ksaetone.app.chords.FretLabelMode
 import com.ksaetone.app.chords.GuitarChord
 import com.ksaetone.app.chords.ScaleKind
@@ -54,6 +55,7 @@ private enum class Tool(
     ChordLibrary(R.string.chords_library, R.string.chords_library_help, R.drawable.ic_chords),
     ChordTrainer(R.string.trainer_title, R.string.trainer_help, R.drawable.ic_trainer),
     ScaleExplorer(R.string.scales_title, R.string.scales_help, R.drawable.ic_scales),
+    EarTrainer(R.string.ear_title, R.string.ear_help, R.drawable.ic_ear),
     Metronome(R.string.metronome, R.string.metronome_help, R.drawable.ic_metronome),
     SongRequests(R.string.requests_title, R.string.requests_help, R.drawable.ic_requests),
 }
@@ -84,6 +86,7 @@ fun ToolsScreen(
     var scaleRoot by rememberSaveable { mutableIntStateOf(9) }
     var scaleKind by rememberSaveable { mutableStateOf(ScaleKind.MinorPentatonic) }
     var scaleLabelMode by rememberSaveable { mutableStateOf(FretLabelMode.Notes) }
+    var earMode by rememberSaveable { mutableStateOf(EarMode.Chords) }
     val chord = GuitarChord(root, kind)
     val changeChord = { new: GuitarChord ->
         root = new.root
@@ -117,6 +120,15 @@ fun ToolsScreen(
             onKindChange = { scaleKind = it },
             labelMode = scaleLabelMode,
             onLabelModeChange = { scaleLabelMode = it },
+            onSound = onSound,
+            onBack = close,
+            modifier = modifier,
+        )
+
+        Tool.EarTrainer -> EarTrainerScreen(
+            settings = settings,
+            mode = earMode,
+            onModeChange = { earMode = it },
             onSound = onSound,
             onBack = close,
             modifier = modifier,
