@@ -76,4 +76,18 @@ class TunerSoundsTest {
             }
         }
     }
+
+    @Test
+    fun scaleSequenceStartsAndEndsQuietlyWithoutClipping() {
+        assertEquals(0, scaleSequence(emptyList()).size)
+        val frequencies = listOf(45, 48, 50, 52, 55, 57).map { noteFrequency(it, 440) }
+        val expectedMillis = (frequencies.size - 1) * 240 + 750
+        for (type in GuitarType.entries) {
+            val sound = scaleSequence(frequencies, type)
+            assertEquals(0, sound.first().toInt())
+            assertEquals(0, sound.last().toInt())
+            assertTrue(sound.maxOf { abs(it.toInt()) } < 32_000)
+            assertEquals(MICROPHONE_SAMPLE_RATE * expectedMillis / 1000, sound.size)
+        }
+    }
 }

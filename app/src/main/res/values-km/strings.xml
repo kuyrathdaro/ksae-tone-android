@@ -169,4 +169,21 @@
     <string name="settings_server_url_default">តម្លៃលំនាំដើម</string>
     <string name="settings_server_url_reset">កំណត់ឡើងវិញ</string>
     <string name="settings_server_url_save">រក្សាទុក</string>
+    <string name="scales_title">ឧបករណ៍រៀនស្កេល</string>
+    <string name="scales_help">ស្វែងយល់ស្កេលហ្គីតាលើក្ដារហ្វ្រេត ហើយចុចហ្វ្រេតណាមួយដើម្បីស្ដាប់សំឡេង</string>
+    <string name="scales_notes">ណូត</string>
+    <string name="scales_intervals">ចន្លោះសំឡេង</string>
+    <string name="scales_hear">ស្ដាប់ស្កេល</string>
+    <string name="scales_tap_hint">ចុចហ្វ្រេតណាមួយដើម្បីស្ដាប់ណូតរបស់វា</string>
+    <string name="scales_note_root">%1$s%2$d · ណូតដើម (1)</string>
+    <string name="scales_note_in_scale">%1$s%2$d · ចន្លោះ %3$s</string>
+    <string name="scales_note_outside">%1$s%2$d · ក្រៅស្កេល</string>
+    <string name="scales_fretboard_description">ក្ដារហ្វ្រេត %1$s ពីហ្វ្រេត 0 ដល់ 12</string>
+    <string name="scale_minor_pentatonic">ម៉ាញ័រ ប៉ង់តាតូនីក</string>
+    <string name="scale_major_pentatonic">ម៉ាជ័រ ប៉ង់តាតូនីក</string>
+    <string name="scale_blues">ប្ល៊ូស</string>
+    <string name="scale_major">ម៉ាជ័រ</string>
+    <string name="scale_natural_minor">ម៉ាញ័រធម្មជាតិ</string>
+    <string name="scale_dorian">ដូរីយ៉ាន</string>
+    <string name="scale_mixolydian">មីកសូលីឌីយ៉ាន</string>
 </resources>

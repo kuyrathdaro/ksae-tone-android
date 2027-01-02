@@ -39,7 +39,9 @@ import androidx.compose.ui.unit.dp
 import com.ksaetone.app.audio.DEFAULT_BPM
 import com.ksaetone.app.audio.TimeSignature
 import com.ksaetone.app.chords.ChordKind
+import com.ksaetone.app.chords.FretLabelMode
 import com.ksaetone.app.chords.GuitarChord
+import com.ksaetone.app.chords.ScaleKind
 import com.ksaetone.app.chords.TRAINER_PROGRESSIONS
 import com.ksaetone.app.tuner.SettingsButton
 import com.ksaetone.app.ui.theme.KsaeToneTheme
@@ -51,6 +53,7 @@ private enum class Tool(
 ) {
     ChordLibrary(R.string.chords_library, R.string.chords_library_help, R.drawable.ic_chords),
     ChordTrainer(R.string.trainer_title, R.string.trainer_help, R.drawable.ic_trainer),
+    ScaleExplorer(R.string.scales_title, R.string.scales_help, R.drawable.ic_scales),
     Metronome(R.string.metronome, R.string.metronome_help, R.drawable.ic_metronome),
 }
 
@@ -75,6 +78,9 @@ fun ToolsScreen(
     var bpm by rememberSaveable { mutableIntStateOf(DEFAULT_BPM) }
     var timeSignature by rememberSaveable { mutableStateOf(TimeSignature.FourFour) }
     var progressionId by rememberSaveable { mutableStateOf(TRAINER_PROGRESSIONS.first().id) }
+    var scaleRoot by rememberSaveable { mutableIntStateOf(9) }
+    var scaleKind by rememberSaveable { mutableStateOf(ScaleKind.MinorPentatonic) }
+    var scaleLabelMode by rememberSaveable { mutableStateOf(FretLabelMode.Notes) }
     val chord = GuitarChord(root, kind)
     val changeChord = { new: GuitarChord ->
         root = new.root
@@ -95,6 +101,19 @@ fun ToolsScreen(
             progressionId = progressionId,
             onProgressionChange = { progressionId = it },
             canAskAgain = canAskAgain,
+            onSound = onSound,
+            onBack = close,
+            modifier = modifier,
+        )
+
+        Tool.ScaleExplorer -> ScaleExplorerScreen(
+            settings = settings,
+            root = scaleRoot,
+            onRootChange = { scaleRoot = it },
+            kind = scaleKind,
+            onKindChange = { scaleKind = it },
+            labelMode = scaleLabelMode,
+            onLabelModeChange = { scaleLabelMode = it },
             onSound = onSound,
             onBack = close,
             modifier = modifier,

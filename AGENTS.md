@@ -5,7 +5,7 @@ tabs: choose a song, play it and follow its chords; tune a guitar; or open a too
 chord library, which also checks how you play a chord.
 
 - `audio/` decodes a song to mono samples at the rate the model needs, records the microphone, and
-  synthesizes Acoustic/Electric Karplus–Strong guitar tones (`TunerSounds.kt`), optional recorded
+  synthesizes Acoustic/Electric Karplus–Strong guitar tones and scale playback (`TunerSounds.kt`), optional recorded
   guitar samples from `app/src/main/assets/guitar_sounds/` (`GuitarSampleBank.kt`), and metronome
   clicks (`Metronome.kt`).
 - `chords/` turns those samples into timed chords (`OnnxChordDetector.kt` supports both legacy
@@ -19,7 +19,8 @@ chord library, which also checks how you play a chord.
 - `SongViewModel` connects the two to playback (with speed, capo, A–B loop, and cached recent songs),
   and `SongScreen` draws the result with a live fretboard diagram and next-chord preview.
 - `ToolsScreen` is the menu of tools: `ChordLibraryScreen` (sliders of `ChordPicker.kt` above the
-  finger diagram of `ChordLayout.kt`), `ChordTrainerScreen` (hands-free progression drills), and
+  finger diagram of `ChordLayout.kt`), `ChordTrainerScreen` (hands-free progression drills),
+  `ScaleExplorerScreen` (interactive horizontal fretboard using `Scale.kt`), and
   `MetronomeScreen` (sample-accurate click track with tap tempo and time signatures).
 - `tuner/` finds the pitch of a plucked string and draws the headstock and pitch display.
   The headstocks and pegs are pictures in `res/drawable-nodpi/`, made by `art/headstocks.py`.
