@@ -1,6 +1,7 @@
 package com.ksaetone.app
 
 import android.Manifest
+import android.content.Context
 import android.graphics.Color
 import android.os.Bundle
 import androidx.activity.ComponentActivity
@@ -36,6 +37,10 @@ import com.ksaetone.app.ui.theme.KsaeToneTheme
 
 class MainActivity : ComponentActivity() {
     private val viewModel: SongViewModel by viewModels()
+
+    override fun attachBaseContext(newBase: Context) {
+        super.attachBaseContext(wrapLanguageContext(newBase))
+    }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -83,9 +88,11 @@ class MainActivity : ComponentActivity() {
                             tuning = settings.tuning,
                             a4 = settings.a4,
                             hasChime = settings.hasChime,
+                            language = currentAppLanguage(this@MainActivity),
                             onTuningClick = { isChoosingTuning = true },
                             onA4Change = { settings.a4 = it },
                             onChimeChange = { settings.hasChime = it },
+                            onLanguageChange = { applyAppLanguage(this@MainActivity, it) },
                             onBack = { isInSettings = false },
                             modifier = modifier,
                         )

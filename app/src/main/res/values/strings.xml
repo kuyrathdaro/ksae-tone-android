@@ -132,4 +132,11 @@
     <string name="trainer_prog_sevenths">Jazz turnaround</string>
     <string name="trainer_prog_maj7">Dreamy major 7</string>
     <string name="trainer_prog_sus">Sus workout</string>
+    <string name="settings_language">Language</string>
+    <string name="language_system">System default</string>
+    <string name="language_english">English</string>
+    <string name="language_khmer">ភាសាខ្មែរ</string>
+    <string name="song_chords_basic">Basic</string>
+    <string name="song_chords_rich">Rich</string>
+    <string name="song_chords_mode_action">Chord detail: %1$s. Tap to switch.</string>
 </resources>
