@@ -7,6 +7,7 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.DisposableHandle
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.withContext
 import org.json.JSONObject
 
@@ -192,7 +193,7 @@ class SongRequestClient {
         return try {
             val connection = URI(url).toURL().openConnection() as HttpURLConnection
             conn = connection
-            cancelHandle = coroutineContext[Job]?.invokeOnCompletion { cause ->
+            cancelHandle = currentCoroutineContext()[Job]?.invokeOnCompletion { cause ->
                 if (cause is CancellationException) runCatching { connection.disconnect() }
             }
             connection.requestMethod = "GET"

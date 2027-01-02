@@ -47,7 +47,6 @@ import com.ksaetone.app.chords.SongRequestClient
 import com.ksaetone.app.chords.SongWish
 import com.ksaetone.app.chords.hasInternetConnection
 import com.ksaetone.app.chords.normalizeBaseUrl
-import com.ksaetone.app.tuner.TunerPage
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
 
@@ -101,9 +100,10 @@ fun SongRequestsScreen(
         }
     }
 
-    TunerPage(stringResource(R.string.requests_title), onBack, modifier) {
+    Column(modifier.fillMaxSize()) {
+        PageHeader(stringResource(R.string.requests_title), onBack)
         Column(
-            Modifier.fillMaxSize().padding(horizontal = 16.dp, vertical = 8.dp),
+            Modifier.weight(1f).fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
             quota?.let { QuotaCard(it) }

@@ -65,7 +65,7 @@ class OtaModelManagerTest {
             sha256Hex("hello".toByteArray(Charsets.UTF_8)),
         )
         assertEquals("v0.2.0_beta", sanitizeVersionDirName("v0.2.0/beta"))
-        assertEquals("v1__2", sanitizeVersionDirName("../v1..2"))
+        assertEquals("v1_2", sanitizeVersionDirName("../v1..2"))
         assertEquals("model", sanitizeVersionDirName("..."))
     }
 }

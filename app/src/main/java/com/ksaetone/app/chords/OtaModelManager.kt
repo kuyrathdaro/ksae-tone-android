@@ -14,6 +14,7 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.DisposableHandle
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.withContext
 import org.json.JSONException
@@ -98,8 +99,8 @@ internal fun sha256Hex(bytes: ByteArray): String =
 internal fun sanitizeVersionDirName(version: String): String {
     val cleaned = version.trim()
         .replace(Regex("[^A-Za-z0-9._-]"), "_")
-        .replace("..", "_")
-        .trim('.')
+        .replace(Regex("\\.{2,}"), "_")
+        .trim('.', '_')
     return cleaned.ifBlank { "model" }
 }
 
@@ -264,7 +265,7 @@ class OtaModelManager(private val context: Context) {
         return try {
             val connection = URI(url).toURL().openConnection() as HttpURLConnection
             conn = connection
-            cancelHandle = coroutineContext[Job]?.invokeOnCompletion { cause ->
+            cancelHandle = currentCoroutineContext()[Job]?.invokeOnCompletion { cause ->
                 if (cause is CancellationException) runCatching { connection.disconnect() }
             }
             connection.requestMethod = "GET"

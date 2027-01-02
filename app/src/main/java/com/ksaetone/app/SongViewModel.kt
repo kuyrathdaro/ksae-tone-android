@@ -456,6 +456,12 @@ class SongViewModel(application: Application) : AndroidViewModel(application) {
     }
 
     fun reloadDetector() {
+        viewModelScope.launch {
+            analysisMutex.withLock { closeDetectorNow() }
+        }
+    }
+
+    private fun closeDetectorNow() {
         val old = synchronized(detectorLock) {
             activeDetector.also { activeDetector = null }
         }
@@ -465,7 +471,7 @@ class SongViewModel(application: Application) : AndroidViewModel(application) {
     override fun onCleared() {
         loopWatcher?.cancel()
         if (playerLazy.isInitialized()) player.release()
-        reloadDetector()
+        closeDetectorNow()
     }
 
     private fun syncLoopWatcher() {

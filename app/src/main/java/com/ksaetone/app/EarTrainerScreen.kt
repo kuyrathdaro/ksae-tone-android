@@ -4,6 +4,7 @@ import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.aspectRatio
@@ -114,8 +115,7 @@ fun EarTrainerScreen(
     }
 
     LaunchedEffect(mode, chordQuestion, intervalQuestion) {
-        stopSound()
-        playActivePrompt()
+        replay()
     }
 
     DisposableEffect(Unit) {
@@ -184,6 +184,8 @@ fun EarTrainerScreen(
                                 }
                             },
                             shape = SegmentedButtonDefaults.itemShape(index, ChordLevel.entries.size),
+                            contentPadding = PaddingValues(horizontal = 4.dp),
+                            icon = {},
                         ) {
                             Text(stringResource(earChordLevelLabel(choice)), maxLines = 1)
                         }
@@ -221,8 +223,7 @@ fun EarTrainerScreen(
 
             when (mode) {
                 EarMode.Chords -> EarChoiceGrid(
-                    choices = chordQuestion.choices,
-                    labelOf = { settings.spelling.nameOf(it) },
+                    choices = chordQuestion.choices.map { it to settings.spelling.nameOf(it) },
                     selected = selectedChord,
                     correct = chordQuestion.target,
                     onPick = { picked ->
@@ -234,8 +235,7 @@ fun EarTrainerScreen(
                 )
 
                 EarMode.Intervals -> EarChoiceGrid(
-                    choices = intervalQuestion.choices,
-                    labelOf = { stringResource(it.label) },
+                    choices = intervalQuestion.choices.map { it to stringResource(it.label) },
                     selected = selectedInterval,
                     correct = intervalQuestion.target,
                     onPick = { picked ->
@@ -318,8 +318,7 @@ private fun EarHeader(onBack: () -> Unit) {
 
 @Composable
 private fun <T> EarChoiceGrid(
-    choices: List<T>,
-    labelOf: @Composable (T) -> String,
+    choices: List<Pair<T, String>>,
     selected: T?,
     correct: T,
     onPick: (T) -> Unit,
@@ -335,7 +334,7 @@ private fun <T> EarChoiceGrid(
                 Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.spacedBy(12.dp),
             ) {
-                for (choice in rowItems) {
+                for ((choice, label) in rowItems) {
                     val containerColor = when {
                         !isAnswered -> colors.surfaceVariant
                         choice == correct -> InTuneGreen
@@ -368,7 +367,7 @@ private fun <T> EarChoiceGrid(
                             contentAlignment = Alignment.Center,
                         ) {
                             Text(
-                                labelOf(choice),
+                                label,
                                 style = MaterialTheme.typography.titleMedium,
                                 fontWeight = FontWeight.Medium,
                                 textAlign = TextAlign.Center,
