@@ -40,6 +40,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableDoubleStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -173,13 +174,18 @@ private fun Song(
     }
     val duration = song.seconds.toFloat()
     val suggestedCapo = remember(song) { suggestCapo(song.chords) }
-    val currentLabel = song.chords.getOrNull(current)?.chord
-    val currentChord = remember(currentLabel, capo) {
+    val hasRichChords = remember(song) { song.chords.any { it.richChord != it.chord } }
+    var showRich by rememberSaveable(song.title) { mutableStateOf(true) }
+    val useRich = hasRichChords && showRich
+    val currentSegment = song.chords.getOrNull(current)
+    val currentLabel = currentSegment?.label(useRich)
+    val currentChord = remember(currentSegment, currentLabel, capo) {
         currentLabel?.let { chordForCapo(it, capo) }
+            ?: currentSegment?.chord?.let { chordForCapo(it, capo) }
     }
     val currentShape = remember(currentChord) { currentChord?.shapes()?.firstOrNull() }
-    val nextIndex = remember(song, current) { nextChordIndex(song.chords, current) }
-    val nextLabel = song.chords.getOrNull(nextIndex)?.chord
+    val nextIndex = remember(song, current, useRich) { nextChordIndex(song.chords, current, useRich) }
+    val nextLabel = song.chords.getOrNull(nextIndex)?.label(useRich)
 
     val slider = @Composable {
         PlaybackSlider(
@@ -225,7 +231,16 @@ private fun Song(
                         spelling = spelling,
                         diagramHeight = 104.dp,
                     )
-                    PracticeControls(speed, capo, suggestedCapo, onSpeedChange, onCapoChange)
+                    PracticeControls(
+                        speed = speed,
+                        capo = capo,
+                        suggestedCapo = suggestedCapo,
+                        hasRichChords = hasRichChords,
+                        showRich = useRich,
+                        onSpeedChange = onSpeedChange,
+                        onCapoChange = onCapoChange,
+                        onToggleRich = { showRich = !showRich },
+                    )
                     slider()
                     playbackRow()
                 }
@@ -234,6 +249,7 @@ private fun Song(
                     current,
                     capo,
                     spelling,
+                    useRich,
                     seek,
                     Modifier.weight(1f).fillMaxHeight(),
                 )
@@ -260,9 +276,18 @@ private fun Song(
                     spelling = spelling,
                     diagramHeight = if (isShort) 96.dp else 116.dp,
                 )
-                PracticeControls(speed, capo, suggestedCapo, onSpeedChange, onCapoChange)
+                PracticeControls(
+                    speed = speed,
+                    capo = capo,
+                    suggestedCapo = suggestedCapo,
+                    hasRichChords = hasRichChords,
+                    showRich = useRich,
+                    onSpeedChange = onSpeedChange,
+                    onCapoChange = onCapoChange,
+                    onToggleRich = { showRich = !showRich },
+                )
                 val gridModifier = if (isShort) Modifier.height(156.dp) else Modifier.weight(1f)
-                ChordGrid(song.chords, current, capo, spelling, seek, gridModifier)
+                ChordGrid(song.chords, current, capo, spelling, useRich, seek, gridModifier)
                 slider()
                 playbackRow()
             }
@@ -345,8 +370,11 @@ private fun PracticeControls(
     speed: Float,
     capo: Int,
     suggestedCapo: Int,
+    hasRichChords: Boolean,
+    showRich: Boolean,
     onSpeedChange: (Float) -> Unit,
     onCapoChange: (Int) -> Unit,
+    onToggleRich: () -> Unit,
 ) {
     val colors = MaterialTheme.colorScheme
     val speedText = formatSpeed(speed)
@@ -378,6 +406,30 @@ private fun PracticeControls(
             }
         }
         CapoStepper(capo, onCapoChange)
+        if (hasRichChords) {
+            val modeLabel = stringResource(
+                if (showRich) R.string.song_chords_rich else R.string.song_chords_basic,
+            )
+            val modeDescription = stringResource(R.string.song_chords_mode_action, modeLabel)
+            Surface(
+                onClick = onToggleRich,
+                shape = CircleShape,
+                color = if (showRich) colors.primaryContainer else colors.surfaceVariant,
+                contentColor = colors.onSurface,
+            ) {
+                Box(
+                    Modifier.heightIn(min = 40.dp).padding(horizontal = 14.dp),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Text(
+                        modeLabel,
+                        Modifier.clearAndSetSemantics { contentDescription = modeDescription },
+                        style = MaterialTheme.typography.labelLarge,
+                        maxLines = 1,
+                    )
+                }
+            }
+        }
         if (suggestedCapo > 0 && capo != suggestedCapo) {
             Surface(
                 onClick = { onCapoChange(suggestedCapo) },
@@ -484,6 +536,7 @@ private fun ChordGrid(
     current: Int,
     capo: Int,
     spelling: Spelling,
+    showRich: Boolean,
     onSeek: (Double) -> Unit,
     modifier: Modifier = Modifier,
 ) {
@@ -518,9 +571,11 @@ private fun ChordGrid(
                     horizontalAlignment = Alignment.CenterHorizontally,
                 ) {
                     Text(
-                        displayChordName(segment.chord, capo, spelling),
+                        displayChordName(segment.label(showRich), capo, spelling),
+                        Modifier.padding(horizontal = 4.dp),
                         style = MaterialTheme.typography.titleMedium,
                         maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
                     )
                     Text(time(segment.startSeconds), style = MaterialTheme.typography.labelSmall)
                 }
@@ -528,6 +583,8 @@ private fun ChordGrid(
         }
     }
 }
+
+private fun ChordSegment.label(rich: Boolean): String = if (rich) richChord else chord
 
 @Composable
 private fun displayChordName(chord: String, capo: Int, spelling: Spelling): String =

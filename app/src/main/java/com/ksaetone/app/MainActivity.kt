@@ -102,7 +102,7 @@ class MainActivity : ComponentActivity() {
                             TabContent(
                                 tab,
                                 settings,
-                                onChooseSong = { picker.launch(arrayOf("audio/*")) },
+                                onChooseSong = { picker.launch(arrayOf("audio/*", "video/*")) },
                                 onTuningClick = { isChoosingTuning = true },
                                 onSettingsClick = { isInSettings = true },
                                 modifier,
