@@ -19,6 +19,7 @@ import androidx.compose.material3.FilledTonalIconButton
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
@@ -27,11 +28,15 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.LiveRegionMode
@@ -47,7 +52,13 @@ import androidx.compose.ui.unit.dp
 import com.ksaetone.app.AppLanguage
 import com.ksaetone.app.R
 import com.ksaetone.app.chords.AnalysisMode
+import com.ksaetone.app.chords.OtaModelManager
+import com.ksaetone.app.chords.OtaModelManifest
+import com.ksaetone.app.chords.hasInternetConnection
+import com.ksaetone.app.chords.normalizeBaseUrl
 import com.ksaetone.app.ui.theme.KsaeToneTheme
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.launch
 
 /** Covers the tunings in common use, such as 432 and 442 Hz. */
 private val A4_RANGE = 430..450
@@ -78,11 +89,21 @@ fun SettingsPage(
     customApiUrl: String = "",
     defaultApiUrl: String = "",
     onCustomApiUrlChange: (String) -> Unit = {},
+    apiBaseUrl: String = "",
+    hasBundledModel: Boolean = false,
+    otaModelVersion: String? = null,
+    onModelInstalled: (String) -> Unit = {},
 ) {
     var isCalibrating by rememberSaveable { mutableStateOf(false) }
     var isChoosingLanguage by rememberSaveable { mutableStateOf(false) }
     var isChoosingAnalysisMode by rememberSaveable { mutableStateOf(false) }
     var isEditingServerUrl by rememberSaveable { mutableStateOf(false) }
+    var isCheckingOtaModel by rememberSaveable { mutableStateOf(false) }
+    val modelStatusLabel = when {
+        !otaModelVersion.isNullOrBlank() -> otaModelVersion
+        hasBundledModel -> stringResource(R.string.ota_status_bundled)
+        else -> stringResource(R.string.ota_status_not_installed)
+    }
     TunerPage(stringResource(R.string.settings), onBack, modifier) {
         Text(
             stringResource(R.string.settings_general),
@@ -103,6 +124,12 @@ fun SettingsPage(
             stringResource(R.string.settings_analysis_mode),
             stringResource(analysisMode.label),
             onClick = { isChoosingAnalysisMode = true },
+        )
+        HorizontalDivider()
+        ValueRow(
+            stringResource(R.string.settings_offline_model),
+            modelStatusLabel,
+            onClick = { isCheckingOtaModel = true },
         )
         HorizontalDivider()
         if (allowCustomApiUrl) {
@@ -163,6 +190,15 @@ fun SettingsPage(
                 onCustomApiUrlChange(url)
             },
             onDismiss = { isEditingServerUrl = false },
+        )
+    }
+    if (isCheckingOtaModel) {
+        OtaModelDialog(
+            apiBaseUrl = apiBaseUrl,
+            installedVersion = otaModelVersion,
+            hasBundledModel = hasBundledModel,
+            onModelInstalled = onModelInstalled,
+            onDismiss = { isCheckingOtaModel = false },
         )
     }
 }
@@ -378,6 +414,142 @@ private fun ServerUrlDialog(
                     singleLine = true,
                     modifier = Modifier.fillMaxWidth(),
                 )
+            }
+        },
+        containerColor = colors.surfaceContainer,
+    )
+}
+
+@Composable
+private fun OtaModelDialog(
+    apiBaseUrl: String,
+    installedVersion: String?,
+    hasBundledModel: Boolean,
+    onModelInstalled: (String) -> Unit,
+    onDismiss: () -> Unit,
+) {
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+    val manager = remember(context) { OtaModelManager(context.applicationContext) }
+    val colors = MaterialTheme.colorScheme
+    var isChecking by remember { mutableStateOf(false) }
+    var isDownloading by remember { mutableStateOf(false) }
+    var downloadProgress by remember { mutableFloatStateOf(-1f) }
+    var manifest by remember { mutableStateOf<OtaModelManifest?>(null) }
+    var statusText by remember {
+        mutableStateOf(
+            when {
+                !installedVersion.isNullOrBlank() -> installedVersion
+                hasBundledModel -> context.getString(R.string.ota_status_bundled)
+                else -> context.getString(R.string.ota_status_not_installed)
+            }
+        )
+    }
+
+    AlertDialog(
+        onDismissRequest = { if (!isDownloading) onDismiss() },
+        confirmButton = {
+            val pending = manifest
+            when {
+                isDownloading -> Unit
+                pending != null && pending.version != installedVersion -> TextButton(
+                    onClick = {
+                        val normalized = normalizeBaseUrl(apiBaseUrl) ?: return@TextButton
+                        isDownloading = true
+                        downloadProgress = -1f
+                        statusText = context.getString(R.string.ota_downloading)
+                        scope.launch {
+                            try {
+                                manager.downloadModel(
+                                    manifest = pending,
+                                    baseUrl = normalized,
+                                    onProgress = { downloadProgress = it },
+                                )
+                                statusText = context.getString(R.string.ota_status_installed, pending.version)
+                                manifest = pending
+                                onModelInstalled(pending.version)
+                            } catch (e: CancellationException) {
+                                throw e
+                            } catch (e: Exception) {
+                                statusText = if (e.message == "Checksum mismatch") {
+                                    context.getString(R.string.ota_status_checksum)
+                                } else {
+                                    context.getString(
+                                        R.string.ota_status_failed,
+                                        e.message ?: "error",
+                                    )
+                                }
+                            } finally {
+                                isDownloading = false
+                            }
+                        }
+                    },
+                ) {
+                    Text(stringResource(R.string.ota_download_button, pending.version))
+                }
+
+                else -> TextButton(
+                    enabled = !isChecking,
+                    onClick = {
+                        val normalized = normalizeBaseUrl(apiBaseUrl)
+                        if (normalized == null) {
+                            statusText = context.getString(R.string.ota_status_no_server)
+                            return@TextButton
+                        }
+                        if (!hasInternetConnection(context)) {
+                            statusText = context.getString(R.string.ota_status_offline)
+                            return@TextButton
+                        }
+                        isChecking = true
+                        scope.launch {
+                            try {
+                                val latest = manager.fetchLatest(normalized)
+                                manifest = latest
+                                statusText = when {
+                                    latest == null -> context.getString(R.string.ota_status_none)
+                                    latest.version == installedVersion ->
+                                        context.getString(R.string.ota_status_up_to_date, latest.version)
+                                    else ->
+                                        context.getString(R.string.ota_status_available, latest.version)
+                                }
+                            } finally {
+                                isChecking = false
+                            }
+                        }
+                    },
+                ) {
+                    Text(stringResource(R.string.ota_check_button))
+                }
+            }
+        },
+        dismissButton = {
+            TextButton(enabled = !isDownloading, onClick = onDismiss) {
+                Text(stringResource(R.string.tuner_done))
+            }
+        },
+        title = { Text(stringResource(R.string.settings_offline_model)) },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                Text(statusText, style = MaterialTheme.typography.bodyMedium)
+                manifest?.notes?.takeIf { it.isNotBlank() }?.let { notes ->
+                    Text(
+                        notes,
+                        color = colors.onSurfaceVariant,
+                        style = MaterialTheme.typography.bodySmall,
+                    )
+                }
+                if (isChecking) {
+                    LinearProgressIndicator(Modifier.fillMaxWidth())
+                } else if (isDownloading) {
+                    if (downloadProgress >= 0f) {
+                        LinearProgressIndicator(
+                            progress = { downloadProgress },
+                            modifier = Modifier.fillMaxWidth(),
+                        )
+                    } else {
+                        LinearProgressIndicator(Modifier.fillMaxWidth())
+                    }
+                }
             }
         },
         containerColor = colors.surfaceContainer,

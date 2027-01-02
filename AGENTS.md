@@ -10,18 +10,23 @@ chord library, which also checks how you play a chord.
   clicks (`Metronome.kt`).
 - `chords/` turns those samples into timed chords (`OnnxChordDetector.kt` supports both legacy
   25-class models and structured `root_logits`/`quality_logits`/`bass_logits` Basic/Rich models;
-  `RemoteChordAnalyzer.kt` adds `Auto` / `Offline` / `Online` routing to `ksae-tone-ai` PR #5's
-  FastAPI `GET /health` and `POST /analyze`).
+  `RemoteChordAnalyzer.kt` adds `Auto` / `Offline` / `Online` routing to `ksae-tone-ai`'s FastAPI
+  `GET /health` and `POST /analyze` with Key, BPM, intro detection, and waveform preview;
+  `OtaModelManager.kt` downloads OTA offline models from `GET /latest.json` with SHA-256 checks;
+  `SongRequestClient.kt` connects to `GET /api/quota`, `GET /api/wishes/public`, and `POST /api/wishes`).
   It also has the finger shapes of the chord library, transpose/capo helpers (`ChordTranspose.kt`),
   A–B section loop state (`SongLoop.kt`), cached recent songs (`RecentSong.kt`),
-  chord-progression drills (`ChordTrainer.kt`), and `NoteDetector`, which finds the notes of a strum
-  by comparing spectra, without a model.
-- `SongViewModel` connects the two to playback (with speed, capo, A–B loop, and cached recent songs),
-  and `SongScreen` draws the result with a live fretboard diagram and next-chord preview.
+  chord-progression drills (`ChordTrainer.kt`), ear-training quizzes (`EarTrainer.kt`), and
+  `NoteDetector`, which finds the notes of a strum by comparing spectra, without a model.
+- `SongViewModel` connects the two to playback (with speed, capo, A–B loop, skip MV intro, and
+  cached recent songs), and `SongScreen` draws the result with waveform preview, Key/BPM caption,
+  live fretboard diagram, and next-chord preview.
 - `ToolsScreen` is the menu of tools: `ChordLibraryScreen` (sliders of `ChordPicker.kt` above the
   finger diagram of `ChordLayout.kt`), `ChordTrainerScreen` (hands-free progression drills),
-  `ScaleExplorerScreen` (interactive horizontal fretboard using `Scale.kt`), and
-  `MetronomeScreen` (sample-accurate click track with tap tempo and time signatures).
+  `ScaleExplorerScreen` (interactive horizontal fretboard using `Scale.kt`), `EarTrainerScreen`
+  (chord and interval ear training), `MetronomeScreen` (sample-accurate click track with tap tempo,
+  time signatures, and strumming pattern presets), and `SongRequestsScreen` (daily quota and public
+  request queue).
 - `tuner/` finds the pitch of a plucked string and draws the headstock and pitch display.
   The headstocks and pegs are pictures in `res/drawable-nodpi/`, made by `art/headstocks.py`.
   `TunerScreen` connects them.

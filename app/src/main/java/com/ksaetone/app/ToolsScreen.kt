@@ -37,8 +37,10 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import com.ksaetone.app.audio.DEFAULT_BPM
+import com.ksaetone.app.audio.StrumPattern
 import com.ksaetone.app.audio.TimeSignature
 import com.ksaetone.app.chords.ChordKind
+import com.ksaetone.app.chords.EarMode
 import com.ksaetone.app.chords.FretLabelMode
 import com.ksaetone.app.chords.GuitarChord
 import com.ksaetone.app.chords.ScaleKind
@@ -54,7 +56,9 @@ private enum class Tool(
     ChordLibrary(R.string.chords_library, R.string.chords_library_help, R.drawable.ic_chords),
     ChordTrainer(R.string.trainer_title, R.string.trainer_help, R.drawable.ic_trainer),
     ScaleExplorer(R.string.scales_title, R.string.scales_help, R.drawable.ic_scales),
+    EarTrainer(R.string.ear_title, R.string.ear_help, R.drawable.ic_ear),
     Metronome(R.string.metronome, R.string.metronome_help, R.drawable.ic_metronome),
+    SongRequests(R.string.requests_title, R.string.requests_help, R.drawable.ic_requests),
 }
 
 /**
@@ -70,6 +74,8 @@ fun ToolsScreen(
     onSound: () -> Unit,
     onSettingsClick: () -> Unit,
     modifier: Modifier = Modifier,
+    apiBaseUrl: String = "",
+    appLanguage: AppLanguage = AppLanguage.System,
 ) {
     var tool by rememberSaveable { mutableStateOf<Tool?>(null) }
     // Kept here, so each tool opens with the choice it was closed with.
@@ -77,10 +83,12 @@ fun ToolsScreen(
     var kind by rememberSaveable { mutableStateOf(ChordKind.Major) }
     var bpm by rememberSaveable { mutableIntStateOf(DEFAULT_BPM) }
     var timeSignature by rememberSaveable { mutableStateOf(TimeSignature.FourFour) }
+    var strumPattern by rememberSaveable { mutableStateOf(StrumPattern.None) }
     var progressionId by rememberSaveable { mutableStateOf(TRAINER_PROGRESSIONS.first().id) }
     var scaleRoot by rememberSaveable { mutableIntStateOf(9) }
     var scaleKind by rememberSaveable { mutableStateOf(ScaleKind.MinorPentatonic) }
     var scaleLabelMode by rememberSaveable { mutableStateOf(FretLabelMode.Notes) }
+    var earMode by rememberSaveable { mutableStateOf(EarMode.Chords) }
     val chord = GuitarChord(root, kind)
     val changeChord = { new: GuitarChord ->
         root = new.root
@@ -119,12 +127,31 @@ fun ToolsScreen(
             modifier = modifier,
         )
 
+        Tool.EarTrainer -> EarTrainerScreen(
+            settings = settings,
+            mode = earMode,
+            onModeChange = { earMode = it },
+            onSound = onSound,
+            onBack = close,
+            modifier = modifier,
+        )
+
         Tool.Metronome -> MetronomeScreen(
             bpm = bpm,
             onBpmChange = { bpm = it },
             timeSignature = timeSignature,
             onTimeSignatureChange = { timeSignature = it },
             onSound = onSound,
+            onBack = close,
+            modifier = modifier,
+            strumPattern = strumPattern,
+            onStrumPatternChange = { strumPattern = it },
+        )
+
+        Tool.SongRequests -> SongRequestsScreen(
+            apiBaseUrl = apiBaseUrl,
+            clientId = settings.clientId,
+            appLanguage = appLanguage,
             onBack = close,
             modifier = modifier,
         )

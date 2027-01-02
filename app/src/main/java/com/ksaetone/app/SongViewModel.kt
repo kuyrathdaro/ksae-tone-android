@@ -62,6 +62,10 @@ sealed interface SongState {
         val chords: List<ChordSegment>,
         val isSample: Boolean,
         val source: ChordSource = if (isSample) ChordSource.Sample else ChordSource.OnDevice,
+        val keyLabel: String? = null,
+        val bpm: Double? = null,
+        val musicStartSeconds: Double? = null,
+        val waveform: List<Float> = emptyList(),
     ) : SongState
 }
 
@@ -96,8 +100,12 @@ class SongViewModel(application: Application) : AndroidViewModel(application) {
 
     private val decoder = SongDecoder(application)
     private val remoteAnalyzer = RemoteChordAnalyzer(application)
-    private val detectorLazy = lazy { createChordDetector(application) }
-    private val detector get() = detectorLazy.value
+    private val detectorLock = Any()
+    private var activeDetector: com.ksaetone.app.chords.ChordDetector? = null
+    private fun getOrCreateDetector(): com.ksaetone.app.chords.ChordDetector =
+        synchronized(detectorLock) {
+            activeDetector ?: createChordDetector(getApplication()).also { activeDetector = it }
+        }
     private var analysis: Job? = null
     private var loopWatcher: Job? = null
     private val analysisMutex = Mutex()
@@ -204,6 +212,10 @@ class SongViewModel(application: Application) : AndroidViewModel(application) {
                                 existing.isOnline -> ChordSource.Online
                                 else -> ChordSource.OnDevice
                             },
+                            keyLabel = existing.keyLabel,
+                            bpm = existing.bpm,
+                            musicStartSeconds = existing.musicStartSeconds,
+                            waveform = existing.waveform,
                         )
                     } else {
                         val meta = withContext(Dispatchers.IO) { metadataOf(uri) }
@@ -245,6 +257,11 @@ class SongViewModel(application: Application) : AndroidViewModel(application) {
                                             chords = remote.chords,
                                             isSample = false,
                                             source = ChordSource.Online,
+                                            keyLabel = remote.keyLabel,
+                                            bpm = remote.bpm,
+                                            musicStartSeconds = remote.musicStartSeconds
+                                                ?: com.ksaetone.app.chords.detectMusicStart(remote.chords),
+                                            waveform = remote.waveform,
                                         )
                                     } catch (e: CancellationException) {
                                         throw e
@@ -287,6 +304,10 @@ class SongViewModel(application: Application) : AndroidViewModel(application) {
                             speed = restoredSpeed,
                             openedAtMillis = System.currentTimeMillis(),
                             isOnline = result.source == ChordSource.Online,
+                            keyLabel = result.keyLabel,
+                            bpm = result.bpm,
+                            musicStartSeconds = result.musicStartSeconds,
+                            waveform = result.waveform,
                         )
                     )
                     persistRecentSongs()
@@ -317,13 +338,17 @@ class SongViewModel(application: Application) : AndroidViewModel(application) {
 
     private suspend fun analyzeOnDevice(uri: Uri, title: String): SongState.Ready =
         withContext(Dispatchers.Default) {
+            val detector = getOrCreateDetector()
             val audio = decoder.decode(uri, detector.sampleRate)
+            val chords = detector.detect(audio)
             SongState.Ready(
                 title = title,
                 seconds = audio.size.toDouble() / detector.sampleRate,
-                chords = detector.detect(audio),
+                chords = chords,
                 isSample = detector.isSample,
                 source = if (detector.isSample) ChordSource.Sample else ChordSource.OnDevice,
+                musicStartSeconds = com.ksaetone.app.chords.detectMusicStart(chords),
+                waveform = com.ksaetone.app.chords.extractWaveform(audio, bins = 96),
             )
         }
 
@@ -349,6 +374,11 @@ class SongViewModel(application: Application) : AndroidViewModel(application) {
                 chords = remote.chords,
                 isSample = false,
                 source = ChordSource.Online,
+                keyLabel = remote.keyLabel,
+                bpm = remote.bpm,
+                musicStartSeconds = remote.musicStartSeconds
+                    ?: com.ksaetone.app.chords.detectMusicStart(remote.chords),
+                waveform = remote.waveform,
             )
         } catch (e: CancellationException) {
             throw e
@@ -425,10 +455,23 @@ class SongViewModel(application: Application) : AndroidViewModel(application) {
         syncLoopWatcher()
     }
 
+    fun reloadDetector() {
+        viewModelScope.launch {
+            analysisMutex.withLock { closeDetectorNow() }
+        }
+    }
+
+    private fun closeDetectorNow() {
+        val old = synchronized(detectorLock) {
+            activeDetector.also { activeDetector = null }
+        }
+        old?.close()
+    }
+
     override fun onCleared() {
         loopWatcher?.cancel()
         if (playerLazy.isInitialized()) player.release()
-        if (detectorLazy.isInitialized()) detector.close()
+        closeDetectorNow()
     }
 
     private fun syncLoopWatcher() {
