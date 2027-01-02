@@ -139,4 +139,26 @@
     <string name="song_chords_basic">មូលដ្ឋាន</string>
     <string name="song_chords_rich">លម្អិត</string>
     <string name="song_chords_mode_action">កម្រិតលម្អិតអង្គ័រ: %1$s។ ចុចដើម្បីប្ដូរ។</string>
+    <string name="analyzing_online">កំពុងវិភាគ %1$s តាមអ៊ីនធឺណិត…</string>
+    <string name="error_offline">គ្មានការតភ្ជាប់អ៊ីនធឺណិតទេ។ សូមប្ដូរទៅ Auto ឬ Offline ដើម្បីវិភាគលើទូរស័ព្ទ។</string>
+    <string name="error_server_not_configured">មិនទាន់កំណត់ម៉ាស៊ីនមេវិភាគនៅក្នុងកំណែនេះទេ។ សូមប្រើ Auto ឬ Offline។</string>
+    <string name="error_server_unavailable">មិនអាចភ្ជាប់ទៅម៉ាស៊ីនមេវិភាគបានទេ។ សូមព្យាយាមម្ដងទៀត ឬប្ដូរទៅ Offline។</string>
+    <string name="error_daily_limit">បានដល់កម្រិតវិភាគអនឡាញប្រចាំថ្ងៃហើយ។ សូមប្ដូរទៅ Offline ឬព្យាយាមម្ដងទៀតនៅថ្ងៃស្អែក។</string>
+    <string name="error_file_too_large">ឯកសារនេះធំពេកសម្រាប់ការវិភាគអនឡាញ។ សូមសាកល្បងឯកសារតូចជាង ឬប្រើ Offline។</string>
+    <string name="settings_analysis_mode">ការវិភាគអង្គ័រ</string>
+    <string name="analysis_mode_auto">ស្វ័យប្រវត្តិ</string>
+    <string name="analysis_mode_auto_help">ប្រើម៉ាស៊ីនមេពេលមានអ៊ីនធឺណិត បើគ្មានប្រើលើទូរស័ព្ទ</string>
+    <string name="analysis_mode_offline">ក្រៅបណ្ដាញ</string>
+    <string name="analysis_mode_offline_help">វិភាគលើទូរស័ព្ទជានិច្ច មិនប្រើទិន្នន័យអ៊ីនធឺណិត</string>
+    <string name="analysis_mode_online">អនឡាញ</string>
+    <string name="analysis_mode_online_help">ប្រើម៉ាស៊ីនមេ Ksae Tone ជានិច្ច</string>
+    <string name="analysis_mode_action">របៀបវិភាគអង្គ័រ: %1$s។ ចុចដើម្បីប្ដូរ។</string>
+    <string name="song_source_online">វិភាគតាមអនឡាញ</string>
+    <string name="song_source_on_device">វិភាគលើទូរស័ព្ទ</string>
+    <string name="settings_server_url">តំណម៉ាស៊ីនមេ (Debug)</string>
+    <string name="settings_server_url_help">បង្ហាញតែក្នុងកំណែ Debug ប៉ុណ្ណោះ។ បញ្ចូលតំណ ksae-tone-ai ក្នុងបណ្ដាញមូលដ្ឋាន ឬអនឡាញ។</string>
+    <string name="settings_server_url_hint">http://10.0.2.2:8000</string>
+    <string name="settings_server_url_default">តម្លៃលំនាំដើម</string>
+    <string name="settings_server_url_reset">កំណត់ឡើងវិញ</string>
+    <string name="settings_server_url_save">រក្សាទុក</string>
 </resources>

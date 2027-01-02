@@ -20,6 +20,7 @@ import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
@@ -45,6 +46,7 @@ import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import com.ksaetone.app.AppLanguage
 import com.ksaetone.app.R
+import com.ksaetone.app.chords.AnalysisMode
 import com.ksaetone.app.ui.theme.KsaeToneTheme
 
 /** Covers the tunings in common use, such as 432 and 442 Hz. */
@@ -64,15 +66,23 @@ fun SettingsPage(
     a4: Int,
     hasChime: Boolean,
     language: AppLanguage,
+    analysisMode: AnalysisMode,
     onTuningClick: () -> Unit,
     onA4Change: (Int) -> Unit,
     onChimeChange: (Boolean) -> Unit,
     onLanguageChange: (AppLanguage) -> Unit,
+    onAnalysisModeChange: (AnalysisMode) -> Unit,
     onBack: () -> Unit,
     modifier: Modifier = Modifier,
+    allowCustomApiUrl: Boolean = false,
+    customApiUrl: String = "",
+    defaultApiUrl: String = "",
+    onCustomApiUrlChange: (String) -> Unit = {},
 ) {
     var isCalibrating by rememberSaveable { mutableStateOf(false) }
     var isChoosingLanguage by rememberSaveable { mutableStateOf(false) }
+    var isChoosingAnalysisMode by rememberSaveable { mutableStateOf(false) }
+    var isEditingServerUrl by rememberSaveable { mutableStateOf(false) }
     TunerPage(stringResource(R.string.settings), onBack, modifier) {
         Text(
             stringResource(R.string.settings_general),
@@ -89,6 +99,20 @@ fun SettingsPage(
             onClick = { isChoosingLanguage = true },
         )
         HorizontalDivider()
+        ValueRow(
+            stringResource(R.string.settings_analysis_mode),
+            stringResource(analysisMode.label),
+            onClick = { isChoosingAnalysisMode = true },
+        )
+        HorizontalDivider()
+        if (allowCustomApiUrl) {
+            ValueRow(
+                stringResource(R.string.settings_server_url),
+                customApiUrl.ifBlank { stringResource(R.string.settings_server_url_default) },
+                onClick = { isEditingServerUrl = true },
+            )
+            HorizontalDivider()
+        }
         ValueRow(
             stringResource(R.string.tuner_tuning),
             stringResource(R.string.tuner_tuning_value, stringResource(tuning.label)),
@@ -118,6 +142,27 @@ fun SettingsPage(
                 onLanguageChange(choice)
             },
             onDismiss = { isChoosingLanguage = false },
+        )
+    }
+    if (isChoosingAnalysisMode) {
+        AnalysisModeDialog(
+            selected = analysisMode,
+            onSelect = { choice ->
+                isChoosingAnalysisMode = false
+                onAnalysisModeChange(choice)
+            },
+            onDismiss = { isChoosingAnalysisMode = false },
+        )
+    }
+    if (isEditingServerUrl && allowCustomApiUrl) {
+        ServerUrlDialog(
+            currentUrl = customApiUrl,
+            defaultUrl = defaultApiUrl,
+            onSave = { url ->
+                isEditingServerUrl = false
+                onCustomApiUrlChange(url)
+            },
+            onDismiss = { isEditingServerUrl = false },
         )
     }
 }
@@ -248,6 +293,97 @@ private fun LanguageDialog(
     )
 }
 
+@Composable
+fun AnalysisModeDialog(
+    selected: AnalysisMode,
+    onSelect: (AnalysisMode) -> Unit,
+    onDismiss: () -> Unit,
+) {
+    val colors = MaterialTheme.colorScheme
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        confirmButton = {
+            TextButton(onClick = onDismiss) { Text(stringResource(R.string.tuner_done)) }
+        },
+        title = { Text(stringResource(R.string.settings_analysis_mode)) },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                for (choice in AnalysisMode.entries) {
+                    val isSelected = choice == selected
+                    Surface(
+                        selected = isSelected,
+                        onClick = { onSelect(choice) },
+                        shape = MaterialTheme.shapes.medium,
+                        color = if (isSelected) colors.primaryContainer else colors.surfaceVariant,
+                        contentColor = colors.onSurface,
+                        modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp),
+                    ) {
+                        Column(
+                            Modifier.padding(horizontal = 16.dp, vertical = 10.dp),
+                            verticalArrangement = Arrangement.spacedBy(2.dp),
+                        ) {
+                            Text(
+                                stringResource(choice.label),
+                                style = MaterialTheme.typography.titleMedium,
+                            )
+                            Text(
+                                stringResource(choice.description),
+                                color = colors.onSurfaceVariant,
+                                style = MaterialTheme.typography.bodySmall,
+                            )
+                        }
+                    }
+                }
+            }
+        },
+        containerColor = colors.surfaceContainer,
+    )
+}
+
+@Composable
+private fun ServerUrlDialog(
+    currentUrl: String,
+    defaultUrl: String,
+    onSave: (String) -> Unit,
+    onDismiss: () -> Unit,
+) {
+    var draft by rememberSaveable(currentUrl) { mutableStateOf(currentUrl) }
+    val colors = MaterialTheme.colorScheme
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        confirmButton = {
+            TextButton(onClick = { onSave(draft.trim()) }) {
+                Text(stringResource(R.string.settings_server_url_save))
+            }
+        },
+        dismissButton = {
+            TextButton(onClick = { onSave("") }) {
+                Text(stringResource(R.string.settings_server_url_reset))
+            }
+        },
+        title = { Text(stringResource(R.string.settings_server_url)) },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text(
+                    stringResource(R.string.settings_server_url_help),
+                    color = colors.onSurfaceVariant,
+                    style = MaterialTheme.typography.bodySmall,
+                )
+                OutlinedTextField(
+                    value = draft,
+                    onValueChange = { draft = it },
+                    placeholder = {
+                        Text(defaultUrl.ifBlank { stringResource(R.string.settings_server_url_hint) })
+                    },
+                    singleLine = true,
+                    modifier = Modifier.fillMaxWidth(),
+                )
+            }
+        },
+        containerColor = colors.surfaceContainer,
+    )
+}
+
 @Preview(showBackground = true)
 @Composable
 private fun SettingsPagePreview() {
@@ -258,10 +394,12 @@ private fun SettingsPagePreview() {
                 a4 = STANDARD_A4,
                 hasChime = true,
                 language = AppLanguage.System,
+                analysisMode = AnalysisMode.Auto,
                 onTuningClick = {},
                 onA4Change = {},
                 onChimeChange = {},
                 onLanguageChange = {},
+                onAnalysisModeChange = {},
                 onBack = {},
             )
         }

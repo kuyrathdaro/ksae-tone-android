@@ -31,6 +31,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import com.ksaetone.app.audio.initGuitarSamples
+import com.ksaetone.app.chords.AnalysisMode
+import com.ksaetone.app.chords.effectiveApiBaseUrl
 import com.ksaetone.app.tuner.SettingsPage
 import com.ksaetone.app.tuner.TuningPage
 import com.ksaetone.app.ui.theme.KsaeToneTheme
@@ -50,10 +52,19 @@ class MainActivity : ComponentActivity() {
         enableEdgeToEdge(bars, bars)
         setContent {
             KsaeToneTheme {
+                val settings = rememberGuitarSettings()
+                val apiBaseUrl = effectiveApiBaseUrl(settings.customApiUrl)
                 val picker = rememberLauncherForActivityResult(
                     ActivityResultContracts.OpenDocument()
-                ) { uri -> uri?.let(viewModel::open) }
-                val settings = rememberGuitarSettings()
+                ) { uri ->
+                    uri?.let {
+                        viewModel.open(it, settings.analysisMode, apiBaseUrl, settings.clientId)
+                    }
+                }
+                val onAnalysisModeChange = { mode: AnalysisMode ->
+                    settings.analysisMode = mode
+                    viewModel.reanalyzeIfLoaded(mode, apiBaseUrl, settings.clientId)
+                }
                 val savedTabs = rememberSaveableStateHolder()
                 var tab by rememberSaveable { mutableStateOf(Tab.Song) }
                 var isInSettings by rememberSaveable { mutableStateOf(false) }
@@ -89,10 +100,16 @@ class MainActivity : ComponentActivity() {
                             a4 = settings.a4,
                             hasChime = settings.hasChime,
                             language = currentAppLanguage(this@MainActivity),
+                            analysisMode = settings.analysisMode,
+                            allowCustomApiUrl = BuildConfig.ALLOW_CUSTOM_API_URL,
+                            customApiUrl = settings.customApiUrl,
+                            defaultApiUrl = BuildConfig.API_BASE_URL,
                             onTuningClick = { isChoosingTuning = true },
                             onA4Change = { settings.a4 = it },
                             onChimeChange = { settings.hasChime = it },
                             onLanguageChange = { applyAppLanguage(this@MainActivity, it) },
+                            onAnalysisModeChange = onAnalysisModeChange,
+                            onCustomApiUrlChange = { settings.customApiUrl = it.trim() },
                             onBack = { isInSettings = false },
                             modifier = modifier,
                         )
@@ -102,6 +119,7 @@ class MainActivity : ComponentActivity() {
                             TabContent(
                                 tab,
                                 settings,
+                                onAnalysisModeChange = onAnalysisModeChange,
                                 onChooseSong = { picker.launch(arrayOf("audio/*", "video/*")) },
                                 onTuningClick = { isChoosingTuning = true },
                                 onSettingsClick = { isInSettings = true },
@@ -118,6 +136,7 @@ class MainActivity : ComponentActivity() {
     private fun TabContent(
         tab: Tab,
         settings: GuitarSettings,
+        onAnalysisModeChange: (AnalysisMode) -> Unit,
         onChooseSong: () -> Unit,
         onTuningClick: () -> Unit,
         onSettingsClick: () -> Unit,
@@ -133,12 +152,14 @@ class MainActivity : ComponentActivity() {
                 speed = viewModel.speed,
                 capo = viewModel.capo,
                 spelling = settings.spelling,
+                analysisMode = settings.analysisMode,
                 position = { viewModel.positionSeconds },
                 onChooseSong = onChooseSong,
                 onTogglePlay = viewModel::togglePlay,
                 onSeek = viewModel::seekTo,
                 onSpeedChange = viewModel::setSpeed,
                 onCapoChange = viewModel::setCapo,
+                onAnalysisModeChange = onAnalysisModeChange,
                 onSettingsClick = onSettingsClick,
                 modifier = modifier,
             )
