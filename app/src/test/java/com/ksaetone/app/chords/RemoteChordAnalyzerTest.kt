@@ -102,4 +102,39 @@ class RemoteChordAnalyzerTest {
     fun `rejects empty remote chord list`() {
         parseAnalyzeResponse("""{"duration": 1.0, "chords": []}""")
     }
+
+    @Test
+    fun `parses key bpm music start and waveform from analyze response`() {
+        val json = """{
+            "duration": 12.0,
+            "audio": {
+                "bpm": 96.4,
+                "music_start": 4.2,
+                "key": {"tonic": "G", "mode": "major", "label": "G"}
+            },
+            "waveform": [0.0, 0.5, 1.4, -0.2, 0.8],
+            "chords": [
+                {"start": 0.0, "end": 4.2, "basic": "N", "rich": "N"},
+                {"start": 4.2, "end": 12.0, "basic": "G", "rich": "G"}
+            ]
+        }"""
+        val result = parseAnalyzeResponse(json)
+        assertEquals("G", result.keyLabel)
+        assertEquals(96.4, result.bpm!!, 0.001)
+        assertEquals(4.2, result.musicStartSeconds!!, 0.001)
+        assertEquals(listOf(0f, 0.5f, 1f, 0f, 0.8f), result.waveform)
+    }
+
+    @Test
+    fun `extracts normalized waveform and detects intro length`() {
+        assertEquals(emptyList<Float>(), extractWaveform(floatArrayOf(), bins = 4))
+        assertEquals(listOf(0f, 0f), extractWaveform(floatArrayOf(0f, 0f, 0f, 0f), bins = 2))
+        val wave = extractWaveform(floatArrayOf(0.25f, -0.5f, 0.0f, 1.0f), bins = 2)
+        assertEquals(listOf(0.5f, 1f), wave)
+
+        val noIntro = listOf(ChordSegment(0.0, 1.5, "N"), ChordSegment(1.5, 4.0, "C"))
+        assertNull(detectMusicStart(noIntro))
+        val withIntro = listOf(ChordSegment(0.0, 3.2, "N"), ChordSegment(3.2, 6.0, "Am"))
+        assertEquals(3.2, detectMusicStart(withIntro)!!, 0.001)
+    }
 }

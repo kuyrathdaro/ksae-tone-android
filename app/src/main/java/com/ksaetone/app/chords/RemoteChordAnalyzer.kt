@@ -14,6 +14,7 @@ import java.net.URI
 import java.net.URLEncoder
 import java.util.Locale
 import java.util.UUID
+import kotlin.math.abs
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -49,10 +50,47 @@ class RemoteAnalysisException(
     message: String,
 ) : IOException(message)
 
+internal const val MAX_WAVEFORM_BINS = 240
+private const val SKIP_INTRO_MIN_SECONDS = 2.0
+
 data class RemoteAnalysisResult(
     val durationSeconds: Double,
     val chords: List<ChordSegment>,
+    val keyLabel: String? = null,
+    val bpm: Double? = null,
+    val musicStartSeconds: Double? = null,
+    val waveform: List<Float> = emptyList(),
 )
+
+/** Computes peak-normalized amplitude bars in `0f..1f` for a song waveform preview. */
+internal fun extractWaveform(samples: FloatArray, bins: Int = 96): List<Float> {
+    if (samples.isEmpty() || bins <= 0) return emptyList()
+    val count = minOf(bins, samples.size)
+    val peaks = FloatArray(count)
+    var maxPeak = 0f
+    for (i in 0 until count) {
+        val start = (i.toLong() * samples.size / count).toInt()
+        val end = ((i + 1).toLong() * samples.size / count).toInt().coerceAtLeast(start + 1)
+        var peak = 0f
+        for (j in start until minOf(end, samples.size)) {
+            val v = samples[j]
+            if (v.isFinite()) {
+                val amp = abs(v)
+                if (amp > peak) peak = amp
+            }
+        }
+        peaks[i] = peak
+        if (peak > maxPeak) maxPeak = peak
+    }
+    if (maxPeak < 1e-6f) return List(count) { 0f }
+    return List(count) { (peaks[it] / maxPeak).coerceIn(0f, 1f) }
+}
+
+/** Returns the start of the first sounding chord if there is at least a 2-second intro. */
+internal fun detectMusicStart(chords: List<ChordSegment>): Double? {
+    val first = chords.firstOrNull { it.chord != NO_CHORD } ?: return null
+    return first.startSeconds.takeIf { it.isFinite() && it >= SKIP_INTRO_MIN_SECONDS }
+}
 
 /** Picks the API base URL, honoring a custom override only in builds that allow it (`debug`). */
 fun effectiveApiBaseUrl(
@@ -139,7 +177,37 @@ internal fun parseAnalyzeResponse(json: String): RemoteAnalysisResult {
     if (segments.isEmpty() || duration <= 0.0) {
         throw IOException("Remote analysis returned no chords")
     }
-    return RemoteAnalysisResult(durationSeconds = duration, chords = segments)
+    val audioObj = root.optJSONObject("audio")
+    val keyObj = audioObj?.optJSONObject("key")
+    val keyLabel = keyObj?.takeIf { !it.isNull("label") }
+        ?.optString("label", "")
+        ?.takeIf { it.isNotBlank() }
+    val bpm = audioObj?.takeIf { !it.isNull("bpm") }
+        ?.optDouble("bpm", Double.NaN)
+        ?.takeIf { it.isFinite() && it > 0.0 }
+    val musicStartSeconds = audioObj?.takeIf { !it.isNull("music_start") }
+        ?.optDouble("music_start", Double.NaN)
+        ?.takeIf { it.isFinite() && it >= 0.0 }
+    val waveArray = root.optJSONArray("waveform")
+    val waveform = if (waveArray != null) {
+        val count = minOf(waveArray.length(), MAX_WAVEFORM_BINS)
+        val list = ArrayList<Float>(count)
+        for (i in 0 until count) {
+            val raw = waveArray.optDouble(i, Double.NaN)
+            if (raw.isFinite()) list += raw.toFloat().coerceIn(0f, 1f)
+        }
+        list
+    } else {
+        emptyList()
+    }
+    return RemoteAnalysisResult(
+        durationSeconds = duration,
+        chords = segments,
+        keyLabel = keyLabel,
+        bpm = bpm,
+        musicStartSeconds = musicStartSeconds,
+        waveform = waveform,
+    )
 }
 
 /**

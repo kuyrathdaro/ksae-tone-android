@@ -90,6 +90,7 @@ import com.ksaetone.app.tuner.SettingsButton
 import com.ksaetone.app.ui.theme.KsaeToneTheme
 import java.util.Locale
 import kotlin.math.abs
+import kotlin.math.roundToInt
 import kotlinx.coroutines.delay
 
 @Composable
@@ -308,6 +309,10 @@ private fun Song(
 
     val slider = @Composable {
         Column(Modifier.fillMaxWidth()) {
+            if (song.waveform.isNotEmpty() && duration > 0f) {
+                val progress = ((dragged ?: seconds.toFloat()) / duration).coerceIn(0f, 1f)
+                WaveformStrip(waveform = song.waveform, progress = progress)
+            }
             PlaybackSlider(
                 value = { (dragged ?: seconds.toFloat()).coerceIn(0f, duration) },
                 duration = duration,
@@ -346,7 +351,7 @@ private fun Song(
                     horizontalAlignment = Alignment.CenterHorizontally,
                 ) {
                     SongTitle(song.title)
-                    if (song.isSample) SampleNotice() else ChordSourceCaption(song.source)
+                    if (song.isSample) SampleNotice() else SongMetadataCaption(song, capo, spelling)
                     CurrentChordHero(
                         currentLabel = currentLabel,
                         nextLabel = nextLabel,
@@ -362,6 +367,8 @@ private fun Song(
                         loop = loop,
                         hasRichChords = hasRichChords,
                         showRich = useRich,
+                        musicStartSeconds = song.musicStartSeconds,
+                        onSkipIntro = { song.musicStartSeconds?.let(seek) },
                         onSpeedChange = onSpeedChange,
                         onCapoChange = onCapoChange,
                         onToggleLoop = onToggleLoop,
@@ -395,7 +402,7 @@ private fun Song(
                 horizontalAlignment = Alignment.CenterHorizontally,
             ) {
                 SongTitle(song.title)
-                if (song.isSample) SampleNotice() else ChordSourceCaption(song.source)
+                if (song.isSample) SampleNotice() else SongMetadataCaption(song, capo, spelling)
                 CurrentChordHero(
                     currentLabel = currentLabel,
                     nextLabel = nextLabel,
@@ -411,6 +418,8 @@ private fun Song(
                     loop = loop,
                     hasRichChords = hasRichChords,
                     showRich = useRich,
+                    musicStartSeconds = song.musicStartSeconds,
+                    onSkipIntro = { song.musicStartSeconds?.let(seek) },
                     onSpeedChange = onSpeedChange,
                     onCapoChange = onCapoChange,
                     onToggleLoop = onToggleLoop,
@@ -504,6 +513,8 @@ private fun PracticeControls(
     loop: SongLoop,
     hasRichChords: Boolean,
     showRich: Boolean,
+    musicStartSeconds: Double?,
+    onSkipIntro: () -> Unit,
     onSpeedChange: (Float) -> Unit,
     onCapoChange: (Int) -> Unit,
     onToggleLoop: () -> Unit,
@@ -559,6 +570,26 @@ private fun PracticeControls(
                     Text(
                         modeLabel,
                         Modifier.clearAndSetSemantics { contentDescription = modeDescription },
+                        style = MaterialTheme.typography.labelLarge,
+                        maxLines = 1,
+                    )
+                }
+            }
+        }
+        if (musicStartSeconds != null && musicStartSeconds >= 2.0) {
+            Surface(
+                onClick = onSkipIntro,
+                shape = CircleShape,
+                border = BorderStroke(1.dp, colors.primary),
+                color = colors.surface,
+                contentColor = colors.onSurface,
+            ) {
+                Box(
+                    Modifier.heightIn(min = 40.dp).padding(horizontal = 12.dp),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Text(
+                        stringResource(R.string.song_skip_intro),
                         style = MaterialTheme.typography.labelLarge,
                         maxLines = 1,
                     )
@@ -996,17 +1027,56 @@ private fun formatSpeed(speed: Float): String = when {
 private fun time(seconds: Double): String = DateUtils.formatElapsedTime(seconds.toLong())
 
 @Composable
-private fun ChordSourceCaption(source: ChordSource) {
-    val label = when (source) {
-        ChordSource.Online -> R.string.song_source_online
-        ChordSource.OnDevice -> R.string.song_source_on_device
-        ChordSource.Sample -> return
+private fun WaveformStrip(waveform: List<Float>, progress: Float) {
+    val colors = MaterialTheme.colorScheme
+    val playedColor = colors.primary
+    val idleColor = colors.onSurfaceVariant.copy(alpha = 0.35f)
+    Canvas(Modifier.fillMaxWidth().height(28.dp).padding(horizontal = 10.dp)) {
+        val count = waveform.size
+        if (count == 0) return@Canvas
+        val slotWidth = size.width / count
+        val barWidth = (slotWidth * 0.62f).coerceIn(1.5.dp.toPx(), 4.dp.toPx())
+        val cy = size.height / 2f
+        val minHalf = 1.5.dp.toPx()
+        val maxHalf = size.height / 2f
+        val playedCount = (progress.coerceIn(0f, 1f) * count).toInt()
+        for (i in 0 until count) {
+            val amp = waveform[i].coerceIn(0f, 1f)
+            val half = maxOf(minHalf, amp * maxHalf)
+            val x = (i + 0.5f) * slotWidth
+            drawLine(
+                color = if (i <= playedCount) playedColor else idleColor,
+                start = Offset(x, cy - half),
+                end = Offset(x, cy + half),
+                strokeWidth = barWidth,
+                cap = StrokeCap.Round,
+            )
+        }
     }
+}
+
+@Composable
+private fun SongMetadataCaption(song: SongState.Ready, capo: Int, spelling: Spelling) {
+    val parts = buildList {
+        when (song.source) {
+            ChordSource.Online -> add(stringResource(R.string.song_source_online))
+            ChordSource.OnDevice -> add(stringResource(R.string.song_source_on_device))
+            ChordSource.Sample -> Unit
+        }
+        song.keyLabel?.takeIf { it.isNotBlank() }?.let { rawKey ->
+            add(stringResource(R.string.song_meta_key, transposeChordLabel(rawKey, capo, spelling)))
+        }
+        song.bpm?.takeIf { it.isFinite() && it > 0.0 }?.let { bpm ->
+            add(stringResource(R.string.song_meta_bpm, bpm.roundToInt()))
+        }
+    }
+    if (parts.isEmpty()) return
     Text(
-        stringResource(label),
+        parts.joinToString(" · "),
         color = MaterialTheme.colorScheme.onSurfaceVariant,
         style = MaterialTheme.typography.labelMedium,
         maxLines = 1,
+        overflow = TextOverflow.Ellipsis,
     )
 }
 

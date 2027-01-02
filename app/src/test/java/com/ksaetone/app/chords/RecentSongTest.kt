@@ -148,4 +148,22 @@ class RecentSongTest {
         assertFalse(onDevice.canReuseChords(detectorIsSample = false, mode = AnalysisMode.Online, onlineAvailable = true))
         assertTrue(onDevice.canReuseChords(detectorIsSample = false, mode = AnalysisMode.Auto, onlineAvailable = true))
     }
+
+    @Test
+    fun roundTripsSongMetadataAndWaveform() {
+        val original = listOf(
+            song(
+                uri = "content://meta",
+                isSample = false,
+            ).copy(
+                isOnline = true,
+                keyLabel = "G",
+                bpm = 96.4,
+                musicStartSeconds = 3.5,
+                waveform = listOf(0.0f, 0.25f, 1.0f, 0.5f),
+            ),
+        )
+        val decoded = decodeRecentSongs(encodeRecentSongs(original))
+        assertEquals(original, decoded)
+    }
 }

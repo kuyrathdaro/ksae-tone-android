@@ -1,5 +1,6 @@
 package com.ksaetone.app.chords
 
+import kotlin.math.roundToInt
 import org.json.JSONArray
 import org.json.JSONObject
 
@@ -20,6 +21,10 @@ data class RecentSong(
     val speed: Float = 1f,
     val openedAtMillis: Long = 0L,
     val isOnline: Boolean = false,
+    val keyLabel: String? = null,
+    val bpm: Double? = null,
+    val musicStartSeconds: Double? = null,
+    val waveform: List<Float> = emptyList(),
 ) {
     /**
      * Reuses cached chords only when non-empty and compatible with the active detector/mode
@@ -79,6 +84,19 @@ fun encodeRecentSongs(songs: List<RecentSong>): String {
             .put("speed", song.speed.coerceIn(MIN_SAVED_SPEED, MAX_SAVED_SPEED).toDouble())
             .put("openedAtMillis", song.openedAtMillis)
             .put("chords", chordsArray)
+        song.keyLabel?.takeIf { it.isNotBlank() }?.let { item.put("keyLabel", it) }
+        song.bpm?.takeIf { it.isFinite() && it > 0.0 }?.let { item.put("bpm", it) }
+        song.musicStartSeconds?.takeIf { it.isFinite() && it >= 0.0 }?.let {
+            item.put("musicStartSeconds", it)
+        }
+        if (song.waveform.isNotEmpty()) {
+            val waveArray = JSONArray()
+            for (value in song.waveform.take(MAX_WAVEFORM_BINS)) {
+                val clamped = if (value.isFinite()) value.coerceIn(0f, 1f) else 0f
+                waveArray.put((clamped * 1000f).roundToInt() / 1000.0)
+            }
+            item.put("waveform", waveArray)
+        }
         root.put(item)
     }
     return root.toString()
@@ -113,6 +131,22 @@ fun decodeRecentSongs(json: String): List<RecentSong> {
             }
             val openedAtMillis = obj.optLong("openedAtMillis", 0L).coerceAtLeast(0L)
             val chords = decodeSegments(obj.optJSONArray("chords"))
+            val keyLabel = if (obj.isNull("keyLabel")) {
+                null
+            } else {
+                obj.optString("keyLabel", "").takeIf { it.isNotBlank() }
+            }
+            val bpm = if (obj.isNull("bpm")) {
+                null
+            } else {
+                obj.optDouble("bpm", Double.NaN).takeIf { it.isFinite() && it > 0.0 }
+            }
+            val musicStartSeconds = if (obj.isNull("musicStartSeconds")) {
+                null
+            } else {
+                obj.optDouble("musicStartSeconds", Double.NaN).takeIf { it.isFinite() && it >= 0.0 }
+            }
+            val waveform = decodeWaveform(obj.optJSONArray("waveform"))
             RecentSong(
                 uri = uri,
                 title = title,
@@ -123,11 +157,26 @@ fun decodeRecentSongs(json: String): List<RecentSong> {
                 speed = speed,
                 openedAtMillis = openedAtMillis,
                 isOnline = isOnline,
+                keyLabel = keyLabel,
+                bpm = bpm,
+                musicStartSeconds = musicStartSeconds,
+                waveform = waveform,
             )
         } catch (_: Exception) {
             null
         }
         if (item != null) result += item
+    }
+    return result
+}
+
+private fun decodeWaveform(array: JSONArray?): List<Float> {
+    if (array == null) return emptyList()
+    val count = minOf(array.length(), MAX_WAVEFORM_BINS)
+    val result = ArrayList<Float>(count)
+    for (i in 0 until count) {
+        val raw = array.optDouble(i, Double.NaN)
+        if (raw.isFinite()) result += raw.toFloat().coerceIn(0f, 1f)
     }
     return result
 }

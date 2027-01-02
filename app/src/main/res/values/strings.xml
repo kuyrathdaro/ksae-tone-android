@@ -186,4 +186,7 @@
     <string name="scale_natural_minor">Natural minor</string>
     <string name="scale_dorian">Dorian</string>
     <string name="scale_mixolydian">Mixolydian</string>
+    <string name="song_meta_key">Key %1$s</string>
+    <string name="song_meta_bpm">%1$d BPM</string>
+    <string name="song_skip_intro">Skip intro</string>
 </resources>

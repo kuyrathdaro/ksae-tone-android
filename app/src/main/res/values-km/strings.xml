@@ -186,4 +186,7 @@
     <string name="scale_natural_minor">ម៉ាញ័រធម្មជាតិ</string>
     <string name="scale_dorian">ដូរីយ៉ាន</string>
     <string name="scale_mixolydian">មីកសូលីឌីយ៉ាន</string>
+    <string name="song_meta_key">ឃី %1$s</string>
+    <string name="song_meta_bpm">%1$d BPM</string>
+    <string name="song_skip_intro">រំលងដើមបទ</string>
 </resources>
