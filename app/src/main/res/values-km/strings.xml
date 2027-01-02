@@ -100,6 +100,14 @@
     <string name="song_capo_lower">បន្ថយប្រឡោះកាប៉ូ</string>
     <string name="song_capo_raise">បង្កើនប្រឡោះកាប៉ូ</string>
     <string name="song_capo_try">សាកកាប៉ូ %1$d</string>
+    <string name="song_loop_off">រង្វិល A–B</string>
+    <string name="song_loop_set_b">A %1$s · កំណត់ B</string>
+    <string name="song_loop_range">A–B %1$s–%2$s</string>
+    <string name="song_loop_clear">លុបរង្វិល</string>
+    <string name="song_recent_heading">បទថ្មីៗ</string>
+    <string name="song_recent_button">ថ្មីៗ</string>
+    <string name="song_recent_remove">ដក %1$s ចេញពីបទថ្មីៗ</string>
+    <string name="song_recent_sample">គំរូ</string>
     <string name="metronome">មេត្រូណូម</string>
     <string name="metronome_help">រក្សាចង្វាក់ឱ្យថេរជាមួយសំឡេងគោះ ចុចតាមចង្វាក់ និងសញ្ញាពេល</string>
     <string name="metronome_bpm">BPM</string>

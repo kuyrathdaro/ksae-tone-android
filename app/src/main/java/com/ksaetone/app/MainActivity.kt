@@ -151,6 +151,9 @@ class MainActivity : ComponentActivity() {
                 isPlaying = viewModel.isPlaying,
                 speed = viewModel.speed,
                 capo = viewModel.capo,
+                loop = viewModel.loop,
+                recentSongs = viewModel.recentSongs,
+                currentUri = viewModel.currentUri,
                 spelling = settings.spelling,
                 analysisMode = settings.analysisMode,
                 position = { viewModel.positionSeconds },
@@ -159,6 +162,12 @@ class MainActivity : ComponentActivity() {
                 onSeek = viewModel::seekTo,
                 onSpeedChange = viewModel::setSpeed,
                 onCapoChange = viewModel::setCapo,
+                onToggleLoop = viewModel::toggleLoop,
+                onClearLoop = viewModel::clearLoop,
+                onOpenRecent = {
+                    viewModel.openRecent(it, settings.analysisMode, apiBaseUrl, settings.clientId)
+                },
+                onRemoveRecent = viewModel::removeRecent,
                 onAnalysisModeChange = onAnalysisModeChange,
                 onSettingsClick = onSettingsClick,
                 modifier = modifier,
