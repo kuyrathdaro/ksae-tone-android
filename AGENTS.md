@@ -5,7 +5,9 @@ tabs: choose a song, play it and follow its chords; tune a guitar; or open a too
 chord library, which also checks how you play a chord.
 
 - `audio/` decodes a song to mono samples at the rate the model needs, records the microphone, and
-  synthesizes tuner/chord tones and metronome clicks (`Metronome.kt`).
+  synthesizes Acoustic/Electric Karplus–Strong guitar tones (`TunerSounds.kt`), optional recorded
+  guitar samples from `app/src/main/assets/guitar_sounds/` (`GuitarSampleBank.kt`), and metronome
+  clicks (`Metronome.kt`).
 - `chords/` turns those samples into timed chords.
   It also has the finger shapes of the chord library, transpose/capo helpers (`ChordTranspose.kt`),
   chord-progression drills (`ChordTrainer.kt`), and `NoteDetector`, which finds the notes of a strum
