@@ -32,7 +32,9 @@ import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import com.ksaetone.app.audio.initGuitarSamples
 import com.ksaetone.app.chords.AnalysisMode
+import com.ksaetone.app.chords.OtaModelManager
 import com.ksaetone.app.chords.effectiveApiBaseUrl
+import com.ksaetone.app.chords.hasBundledChordModel
 import com.ksaetone.app.tuner.SettingsPage
 import com.ksaetone.app.tuner.TuningPage
 import com.ksaetone.app.ui.theme.KsaeToneTheme
@@ -54,6 +56,15 @@ class MainActivity : ComponentActivity() {
             KsaeToneTheme {
                 val settings = rememberGuitarSettings()
                 val apiBaseUrl = effectiveApiBaseUrl(settings.customApiUrl)
+                val otaManager = androidx.compose.runtime.remember {
+                    OtaModelManager(applicationContext)
+                }
+                val hasBundledModel = androidx.compose.runtime.remember {
+                    hasBundledChordModel(applicationContext)
+                }
+                var otaModelVersion by rememberSaveable {
+                    mutableStateOf(otaManager.installedVersion())
+                }
                 val picker = rememberLauncherForActivityResult(
                     ActivityResultContracts.OpenDocument()
                 ) { uri ->
@@ -104,12 +115,19 @@ class MainActivity : ComponentActivity() {
                             allowCustomApiUrl = BuildConfig.ALLOW_CUSTOM_API_URL,
                             customApiUrl = settings.customApiUrl,
                             defaultApiUrl = BuildConfig.API_BASE_URL,
+                            apiBaseUrl = apiBaseUrl,
+                            hasBundledModel = hasBundledModel,
+                            otaModelVersion = otaModelVersion,
                             onTuningClick = { isChoosingTuning = true },
                             onA4Change = { settings.a4 = it },
                             onChimeChange = { settings.hasChime = it },
                             onLanguageChange = { applyAppLanguage(this@MainActivity, it) },
                             onAnalysisModeChange = onAnalysisModeChange,
                             onCustomApiUrlChange = { settings.customApiUrl = it.trim() },
+                            onModelInstalled = { version ->
+                                otaModelVersion = version
+                                viewModel.reloadDetector()
+                            },
                             onBack = { isInSettings = false },
                             modifier = modifier,
                         )

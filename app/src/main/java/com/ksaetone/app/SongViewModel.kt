@@ -100,8 +100,12 @@ class SongViewModel(application: Application) : AndroidViewModel(application) {
 
     private val decoder = SongDecoder(application)
     private val remoteAnalyzer = RemoteChordAnalyzer(application)
-    private val detectorLazy = lazy { createChordDetector(application) }
-    private val detector get() = detectorLazy.value
+    private val detectorLock = Any()
+    private var activeDetector: com.ksaetone.app.chords.ChordDetector? = null
+    private fun getOrCreateDetector(): com.ksaetone.app.chords.ChordDetector =
+        synchronized(detectorLock) {
+            activeDetector ?: createChordDetector(getApplication()).also { activeDetector = it }
+        }
     private var analysis: Job? = null
     private var loopWatcher: Job? = null
     private val analysisMutex = Mutex()
@@ -334,6 +338,7 @@ class SongViewModel(application: Application) : AndroidViewModel(application) {
 
     private suspend fun analyzeOnDevice(uri: Uri, title: String): SongState.Ready =
         withContext(Dispatchers.Default) {
+            val detector = getOrCreateDetector()
             val audio = decoder.decode(uri, detector.sampleRate)
             val chords = detector.detect(audio)
             SongState.Ready(
@@ -450,10 +455,17 @@ class SongViewModel(application: Application) : AndroidViewModel(application) {
         syncLoopWatcher()
     }
 
+    fun reloadDetector() {
+        val old = synchronized(detectorLock) {
+            activeDetector.also { activeDetector = null }
+        }
+        old?.close()
+    }
+
     override fun onCleared() {
         loopWatcher?.cancel()
         if (playerLazy.isInitialized()) player.release()
-        if (detectorLazy.isInitialized()) detector.close()
+        reloadDetector()
     }
 
     private fun syncLoopWatcher() {

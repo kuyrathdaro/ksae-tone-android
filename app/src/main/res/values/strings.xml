@@ -189,4 +189,18 @@
     <string name="song_meta_key">Key %1$s</string>
     <string name="song_meta_bpm">%1$d BPM</string>
     <string name="song_skip_intro">Skip intro</string>
+    <string name="settings_offline_model">Offline AI model</string>
+    <string name="ota_status_bundled">Bundled</string>
+    <string name="ota_status_not_installed">Not installed</string>
+    <string name="ota_status_up_to_date">Up to date (%1$s)</string>
+    <string name="ota_status_available">Update available: %1$s</string>
+    <string name="ota_status_installed">Installed %1$s</string>
+    <string name="ota_status_no_server">No model server is configured in this build.</string>
+    <string name="ota_status_offline">Connect to the internet to check for model updates.</string>
+    <string name="ota_status_none">No model release is published on the server yet.</string>
+    <string name="ota_status_failed">Could not download model: %1$s</string>
+    <string name="ota_status_checksum">Downloaded file failed verification.</string>
+    <string name="ota_check_button">Check for updates</string>
+    <string name="ota_download_button">Download %1$s</string>
+    <string name="ota_downloading">Downloading model…</string>
 </resources>

@@ -189,4 +189,18 @@
     <string name="song_meta_key">ឃី %1$s</string>
     <string name="song_meta_bpm">%1$d BPM</string>
     <string name="song_skip_intro">រំលងដើមបទ</string>
+    <string name="settings_offline_model">ម៉ូដែល AI ក្រៅបណ្ដាញ</string>
+    <string name="ota_status_bundled">ភ្ជាប់មកជាមួយកម្មវិធី</string>
+    <string name="ota_status_not_installed">មិនទាន់បានដំឡើង</string>
+    <string name="ota_status_up_to_date">ទាន់សម័យហើយ (%1$s)</string>
+    <string name="ota_status_available">មានកំណែថ្មី: %1$s</string>
+    <string name="ota_status_installed">បានដំឡើង %1$s</string>
+    <string name="ota_status_no_server">មិនទាន់កំណត់ម៉ាស៊ីនមេម៉ូដែលនៅក្នុងកំណែនេះទេ។</string>
+    <string name="ota_status_offline">សូមភ្ជាប់អ៊ីនធឺណិតដើម្បីពិនិត្យកំណែថ្មី។</string>
+    <string name="ota_status_none">មិនទាន់មានម៉ូដែលនៅលើម៉ាស៊ីនមេទេ។</string>
+    <string name="ota_status_failed">មិនអាចទាញយកម៉ូដែលបានទេ: %1$s</string>
+    <string name="ota_status_checksum">ឯកសារដែលបានទាញយកមិនត្រឹមត្រូវទេ។</string>
+    <string name="ota_check_button">ពិនិត្យកំណែថ្មី</string>
+    <string name="ota_download_button">ទាញយក %1$s</string>
+    <string name="ota_downloading">កំពុងទាញយកម៉ូដែល…</string>
 </resources>
