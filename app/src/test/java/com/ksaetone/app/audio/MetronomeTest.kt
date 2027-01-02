@@ -127,4 +127,79 @@ class MetronomeTest {
         assertEquals(1, jumpedBeat)
         assertTrue(samplesWaited <= samplesPerBeat(240) + chunk.size * 2)
     }
+
+    @Test
+    fun subdivisionAndMuteClicksAreBoundedAndDeterministic() {
+        val beatPeak = beatClick().maxOf { abs(it.toInt()) }
+        val sub = subdivisionClick()
+        val muteA = muteClick()
+        val muteB = muteClick()
+        assertEquals(0, sub.first().toInt())
+        assertEquals(0, sub.last().toInt())
+        assertEquals(0, muteA.first().toInt())
+        assertEquals(0, muteA.last().toInt())
+        val subPeak = sub.maxOf { abs(it.toInt()) }
+        val mutePeak = muteA.maxOf { abs(it.toInt()) }
+        assertTrue(subPeak > 0 && subPeak < beatPeak)
+        assertTrue(mutePeak > 0 && mutePeak < 32_000)
+        assertEquals(muteA.toList(), muteB.toList())
+    }
+
+    @Test
+    fun strumPatternsMatchTimeSignaturesAndPlayExpectedStrokes() {
+        for (pattern in StrumPattern.entries) {
+            if (pattern == StrumPattern.None) {
+                assertTrue(pattern.strokes.isEmpty())
+            } else {
+                val expectedSteps = pattern.timeSignature!!.beats * pattern.subdivisionsPerBeat
+                assertEquals(expectedSteps, pattern.strokes.size)
+            }
+        }
+
+        val chunk = ShortArray(1024)
+        val campfire = MetronomeWave(
+            accent = shortArrayOf(400),
+            beat = shortArrayOf(200),
+            subdivision = shortArrayOf(100),
+            mute = shortArrayOf(300),
+        )
+        val bpm = 120
+        val expectedHalfBeat = samplesPerBeat(bpm) / 2.0
+        val steps = mutableListOf<Int>()
+        val nonZeroSamples = mutableListOf<Pair<Int, Int>>()
+        var offset = 0
+        while (steps.size < 8) {
+            val started = campfire.fill(chunk, bpm, beatsPerMeasure = 4, pattern = StrumPattern.Campfire)
+            if (started >= 0) steps += started
+            for (i in chunk.indices) {
+                val sample = chunk[i].toInt()
+                if (sample != 0) nonZeroSamples += (offset + i) to sample
+            }
+            offset += chunk.size
+        }
+        assertEquals((0..7).toList(), steps)
+        // Campfire is D - D U - U D U (steps 1 and 4 are rests, so 6 sounding hits).
+        assertEquals(listOf(400, 200, 100, 100, 200, 100), nonZeroSamples.map { it.second })
+        val soundingIndices = listOf(0, 2, 3, 5, 6, 7)
+        nonZeroSamples.forEachIndexed { hit, (samplePos, _) ->
+            assertEquals(soundingIndices[hit] * expectedHalfBeat, samplePos.toDouble(), 1.0)
+        }
+
+        val rock = MetronomeWave(
+            accent = shortArrayOf(400),
+            beat = shortArrayOf(200),
+            subdivision = shortArrayOf(100),
+            mute = shortArrayOf(300),
+        )
+        val rockHits = mutableListOf<Int>()
+        var rockSteps = 0
+        while (rockSteps < 8) {
+            val started = rock.fill(chunk, bpm, beatsPerMeasure = 4, pattern = StrumPattern.RockEighths)
+            if (started >= 0) rockSteps++
+            for (sample in chunk) {
+                if (sample.toInt() != 0) rockHits += sample.toInt()
+            }
+        }
+        assertEquals(listOf(400, 100, 300, 100, 200, 100, 300, 100), rockHits)
+    }
 }

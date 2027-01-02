@@ -243,4 +243,11 @@
     <string name="interval_m7">ទី 7 តូច (m7)</string>
     <string name="interval_M7">ទី 7 ធំ (M7)</string>
     <string name="interval_P8">អុកតាវ (P8)</string>
+    <string name="metronome_strum_pattern">ចង្វាក់វាយខ្សែ</string>
+    <string name="strum_none">សំឡេងចុចតែប៉ុណ្ណោះ</string>
+    <string name="strum_basic_down">វាយចុះមូលដ្ឋាន</string>
+    <string name="strum_campfire">ចង្វាក់ជុំភ្លើង</string>
+    <string name="strum_rock_eighths">រ៉ក់ 8 ជំហាន</string>
+    <string name="strum_waltz">វ៉ាល់</string>
+    <string name="strum_ballad_6_8">បាឡាដ 6/8</string>
 </resources>

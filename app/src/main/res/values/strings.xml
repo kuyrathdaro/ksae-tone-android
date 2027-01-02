@@ -243,4 +243,11 @@
     <string name="interval_m7">Minor 7th (m7)</string>
     <string name="interval_M7">Major 7th (M7)</string>
     <string name="interval_P8">Octave (P8)</string>
+    <string name="metronome_strum_pattern">Strumming</string>
+    <string name="strum_none">Click only</string>
+    <string name="strum_basic_down">Basic down</string>
+    <string name="strum_campfire">Campfire</string>
+    <string name="strum_rock_eighths">Rock 8ths</string>
+    <string name="strum_waltz">Waltz</string>
+    <string name="strum_ballad_6_8">Ballad 6/8</string>
 </resources>

@@ -37,6 +37,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import com.ksaetone.app.audio.DEFAULT_BPM
+import com.ksaetone.app.audio.StrumPattern
 import com.ksaetone.app.audio.TimeSignature
 import com.ksaetone.app.chords.ChordKind
 import com.ksaetone.app.chords.EarMode
@@ -82,6 +83,7 @@ fun ToolsScreen(
     var kind by rememberSaveable { mutableStateOf(ChordKind.Major) }
     var bpm by rememberSaveable { mutableIntStateOf(DEFAULT_BPM) }
     var timeSignature by rememberSaveable { mutableStateOf(TimeSignature.FourFour) }
+    var strumPattern by rememberSaveable { mutableStateOf(StrumPattern.None) }
     var progressionId by rememberSaveable { mutableStateOf(TRAINER_PROGRESSIONS.first().id) }
     var scaleRoot by rememberSaveable { mutableIntStateOf(9) }
     var scaleKind by rememberSaveable { mutableStateOf(ScaleKind.MinorPentatonic) }
@@ -142,6 +144,8 @@ fun ToolsScreen(
             onSound = onSound,
             onBack = close,
             modifier = modifier,
+            strumPattern = strumPattern,
+            onStrumPatternChange = { strumPattern = it },
         )
 
         Tool.SongRequests -> SongRequestsScreen(

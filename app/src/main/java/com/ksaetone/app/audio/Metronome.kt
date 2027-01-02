@@ -30,6 +30,9 @@ private const val CHUNK_SAMPLES = 1024
 
 private val cachedAccentClick: ShortArray by lazy(::accentClick)
 private val cachedBeatClick: ShortArray by lazy(::beatClick)
+private val cachedSubdivisionClick: ShortArray by lazy(::subdivisionClick)
+private val cachedMuteClick: ShortArray by lazy(::muteClick)
+private val EMPTY_CLICK = ShortArray(0)
 
 /** Beats per measure offered by the metronome. */
 enum class TimeSignature(@param:StringRes val label: Int, val beats: Int) {
@@ -37,6 +40,72 @@ enum class TimeSignature(@param:StringRes val label: Int, val beats: Int) {
     ThreeFour(R.string.metronome_3_4, 3),
     FourFour(R.string.metronome_4_4, 4),
     SixEight(R.string.metronome_6_8, 6),
+}
+
+/** Single step in a guitar strumming groove. */
+enum class StrumStroke(val symbol: String) {
+    DownAccent("\u2193"),
+    Down("\u2193"),
+    Up("\u2191"),
+    Mute("\u2715"),
+    Rest("\u00B7"),
+}
+
+/** Built-in strumming pattern presets synced to common guitar time signatures. */
+enum class StrumPattern(
+    @param:StringRes val label: Int,
+    val timeSignature: TimeSignature?,
+    val subdivisionsPerBeat: Int,
+    val strokes: List<StrumStroke>,
+) {
+    None(R.string.strum_none, null, 1, emptyList()),
+    BasicDown(
+        R.string.strum_basic_down,
+        TimeSignature.FourFour,
+        1,
+        listOf(StrumStroke.DownAccent, StrumStroke.Down, StrumStroke.Down, StrumStroke.Down),
+    ),
+    Campfire(
+        R.string.strum_campfire,
+        TimeSignature.FourFour,
+        2,
+        listOf(
+            StrumStroke.DownAccent, StrumStroke.Rest,
+            StrumStroke.Down, StrumStroke.Up,
+            StrumStroke.Rest, StrumStroke.Up,
+            StrumStroke.Down, StrumStroke.Up,
+        ),
+    ),
+    RockEighths(
+        R.string.strum_rock_eighths,
+        TimeSignature.FourFour,
+        2,
+        listOf(
+            StrumStroke.DownAccent, StrumStroke.Up,
+            StrumStroke.Mute, StrumStroke.Up,
+            StrumStroke.Down, StrumStroke.Up,
+            StrumStroke.Mute, StrumStroke.Up,
+        ),
+    ),
+    Waltz(
+        R.string.strum_waltz,
+        TimeSignature.ThreeFour,
+        1,
+        listOf(StrumStroke.DownAccent, StrumStroke.Down, StrumStroke.Down),
+    ),
+    BalladSixEight(
+        R.string.strum_ballad_6_8,
+        TimeSignature.SixEight,
+        1,
+        listOf(
+            StrumStroke.DownAccent,
+            StrumStroke.Down,
+            StrumStroke.Down,
+            StrumStroke.Mute,
+            StrumStroke.Down,
+            StrumStroke.Up,
+        ),
+    ),
 }
 
 /** Estimates BPM from the spacing of recent taps, resetting after a pause. */
@@ -100,6 +169,33 @@ internal fun accentClick(): ShortArray =
 internal fun beatClick(): ShortArray =
     click(fundamentalHz = 1000.0, overtoneGain = 0.30, peakAmplitude = 0.60)
 
+/** Light, crisp click for off-beat upstrokes in strumming patterns. */
+internal fun subdivisionClick(): ShortArray =
+    click(fundamentalHz = 1300.0, overtoneGain = 0.25, peakAmplitude = 0.35)
+
+/** Deterministic short percussive brush sound for muted/chuck strums. */
+internal fun muteClick(): ShortArray {
+    val size = METRONOME_RATE * CLICK_MILLIS / 1000
+    val raw = DoubleArray(size)
+    val fadeIn = METRONOME_RATE * 2 / 1000
+    val fadeOut = METRONOME_RATE * 3 / 1000
+    var state = 0x5EED1234L
+    var loudest = 0.0
+    for (i in 0 until size) {
+        val t = i.toDouble() / METRONOME_RATE
+        val env = exp(-t * 220.0)
+        val edge = minOf(1.0, i.toDouble() / fadeIn, (size - 1 - i).toDouble() / fadeOut)
+        state = state * 1664525L + 1013904223L
+        val noise = ((state ushr 16) and 0xFFFFL).toDouble() / 32767.5 - 1.0
+        val sample = noise * env * edge
+        raw[i] = sample
+        val level = abs(sample)
+        if (level > loudest) loudest = level
+    }
+    val scale = if (loudest > 0.0) 0.50 * Short.MAX_VALUE / loudest else 0.0
+    return ShortArray(size) { i -> (raw[i] * scale).toInt().toShort() }
+}
+
 private fun click(fundamentalHz: Double, overtoneGain: Double, peakAmplitude: Double): ShortArray {
     val size = METRONOME_RATE * CLICK_MILLIS / 1000
     val raw = DoubleArray(size)
@@ -124,56 +220,82 @@ private fun click(fundamentalHz: Double, overtoneGain: Double, peakAmplitude: Do
 
 /**
  * Generates sample-counted metronome audio chunks so tempo timing does not drift with coroutine
- * delays. Returns the beat index (0-based) that began during each chunk, or -1 if none did.
+ * delays. Returns the 0-based beat or strum-step index that began during each chunk, or -1.
  */
 internal class MetronomeWave(
     private val accent: ShortArray = cachedAccentClick,
     private val beat: ShortArray = cachedBeatClick,
+    private val subdivision: ShortArray = cachedSubdivisionClick,
+    private val mute: ShortArray = cachedMuteClick,
 ) {
-    private var samplesUntilNextBeat = 0.0
-    private var beatIndex = 0
-    private var firstBeat = true
-    private var activeClick = ShortArray(0)
+    private var samplesUntilNextStep = 0.0
+    private var stepIndex = 0
+    private var firstStep = true
+    private var activeClick = EMPTY_CLICK
     private var clickOffset = 0
 
-    fun fill(output: ShortArray, bpm: Int, beatsPerMeasure: Int): Int {
+    fun fill(
+        output: ShortArray,
+        bpm: Int,
+        beatsPerMeasure: Int,
+        pattern: StrumPattern = StrumPattern.None,
+    ): Int {
         val clampedBpm = bpm.coerceIn(MIN_BPM, MAX_BPM)
-        val measureBeats = beatsPerMeasure.coerceAtLeast(1)
-        val period = samplesPerBeat(clampedBpm)
-        if (!firstBeat && samplesUntilNextBeat > period) {
+        val usePattern = pattern != StrumPattern.None && pattern.strokes.isNotEmpty()
+        val stepCount = if (usePattern) pattern.strokes.size else beatsPerMeasure.coerceAtLeast(1)
+        val subdivisions = if (usePattern) pattern.subdivisionsPerBeat else 1
+        val period = samplesPerBeat(clampedBpm) / subdivisions
+        if (!firstStep && samplesUntilNextStep > period) {
             // Speeding up takes effect on the next chunk instead of waiting out the old slow beat.
-            samplesUntilNextBeat = period
+            samplesUntilNextStep = period
         }
-        var startedBeat = -1
+        var startedStep = -1
         for (i in output.indices) {
-            if (samplesUntilNextBeat <= 0.0) {
-                beatIndex = if (firstBeat) {
+            if (samplesUntilNextStep <= 0.0) {
+                stepIndex = if (firstStep) {
                     0
-                } else if (beatIndex + 1 >= measureBeats) {
+                } else if (stepIndex + 1 >= stepCount) {
                     0
                 } else {
-                    beatIndex + 1
+                    stepIndex + 1
                 }
-                firstBeat = false
-                activeClick = if (beatIndex == 0) accent else beat
+                firstStep = false
+                activeClick = if (usePattern) {
+                    when (pattern.strokes[stepIndex]) {
+                        StrumStroke.DownAccent -> accent
+                        StrumStroke.Down -> beat
+                        StrumStroke.Up -> subdivision
+                        StrumStroke.Mute -> mute
+                        StrumStroke.Rest -> EMPTY_CLICK
+                    }
+                } else {
+                    if (stepIndex == 0) accent else beat
+                }
                 clickOffset = 0
-                startedBeat = beatIndex
-                samplesUntilNextBeat += period
-                if (samplesUntilNextBeat < 1.0) samplesUntilNextBeat = period
+                startedStep = stepIndex
+                samplesUntilNextStep += period
+                if (samplesUntilNextStep < 1.0) samplesUntilNextStep = period
             }
             output[i] = if (clickOffset < activeClick.size) {
                 activeClick[clickOffset++]
             } else {
                 0
             }
-            samplesUntilNextBeat -= 1.0
+            samplesUntilNextStep -= 1.0
         }
-        return startedBeat
+        return startedStep
     }
 }
 
-/** Plays metronome clicks until cancelled and emits each 0-based beat index as it starts. */
-fun metronomeBeats(bpm: () -> Int, beatsPerMeasure: () -> Int): Flow<Int> = flow {
+/**
+ * Plays metronome clicks or strumming pattern steps until cancelled and emits each 0-based
+ * step index as it starts.
+ */
+fun metronomeSteps(
+    bpm: () -> Int,
+    beatsPerMeasure: () -> Int,
+    pattern: () -> StrumPattern = { StrumPattern.None },
+): Flow<Int> = flow {
     val minBuffer = AudioTrack.getMinBufferSize(
         METRONOME_RATE,
         AudioFormat.CHANNEL_OUT_MONO,
@@ -216,8 +338,8 @@ fun metronomeBeats(bpm: () -> Int, beatsPerMeasure: () -> Int): Flow<Int> = flow
         val chunk = ShortArray(CHUNK_SAMPLES)
         val wave = MetronomeWave()
         while (currentCoroutineContext().isActive) {
-            val startedBeat = wave.fill(chunk, bpm(), beatsPerMeasure())
-            if (startedBeat >= 0) emit(startedBeat)
+            val startedStep = wave.fill(chunk, bpm(), beatsPerMeasure(), pattern())
+            if (startedStep >= 0) emit(startedStep)
             val written = track.write(chunk, 0, chunk.size)
             if (written < 0) {
                 Log.w(TAG, "Metronome write failed: $written")
@@ -232,5 +354,9 @@ fun metronomeBeats(bpm: () -> Int, beatsPerMeasure: () -> Int): Flow<Int> = flow
         track.release()
     }
 }.flowOn(Dispatchers.Default).conflate()
+
+/** Plays metronome clicks until cancelled and emits each 0-based beat index as it starts. */
+fun metronomeBeats(bpm: () -> Int, beatsPerMeasure: () -> Int): Flow<Int> =
+    metronomeSteps(bpm, beatsPerMeasure)
 
 private const val TAG = "Metronome"

@@ -72,11 +72,12 @@ import com.ksaetone.app.audio.DIAL_START_DEG
 import com.ksaetone.app.audio.DIAL_SWEEP_DEG
 import com.ksaetone.app.audio.MAX_BPM
 import com.ksaetone.app.audio.MIN_BPM
+import com.ksaetone.app.audio.StrumPattern
 import com.ksaetone.app.audio.TapTempo
 import com.ksaetone.app.audio.TimeSignature
 import com.ksaetone.app.audio.bpmToDialAngle
 import com.ksaetone.app.audio.dialOffsetToBpm
-import com.ksaetone.app.audio.metronomeBeats
+import com.ksaetone.app.audio.metronomeSteps
 import com.ksaetone.app.ui.theme.KsaeToneTheme
 import kotlin.math.cos
 import kotlin.math.sin
@@ -84,8 +85,9 @@ import kotlin.math.sin
 private const val DIAL_TICK_COUNT = 120
 
 /**
- * Plays a steady synthesized click with an accented beat 1 using a circular tempo dial, tap tempo,
- * beat dots, and a time-signature selector. Stops automatically on pause or leaving the tool.
+ * Plays a steady synthesized click with an accented beat 1 (or an optional guitar strumming groove)
+ * using a circular tempo dial, tap tempo, beat dots, and time-signature / pattern selectors.
+ * Stops automatically on pause or leaving the tool.
  */
 @Composable
 fun MetronomeScreen(
@@ -96,13 +98,16 @@ fun MetronomeScreen(
     onSound: () -> Unit,
     onBack: () -> Unit,
     modifier: Modifier = Modifier,
+    strumPattern: StrumPattern = StrumPattern.None,
+    onStrumPatternChange: (StrumPattern) -> Unit = {},
 ) {
     // Not saved, so returning to the app never restarts clicks on its own.
     var isPlaying by remember { mutableStateOf(false) }
-    var currentBeat by remember { mutableIntStateOf(-1) }
+    var currentStep by remember { mutableIntStateOf(-1) }
     val tapTempo = remember { TapTempo() }
     val latestBpm by rememberUpdatedState(bpm)
     val latestBeats by rememberUpdatedState(timeSignature.beats)
+    val latestPattern by rememberUpdatedState(strumPattern)
     val lifecycle = LocalLifecycleOwner.current.lifecycle
 
     DisposableEffect(lifecycle) {
@@ -115,28 +120,46 @@ fun MetronomeScreen(
 
     LaunchedEffect(isPlaying) {
         if (!isPlaying) {
-            currentBeat = -1
+            currentStep = -1
             return@LaunchedEffect
         }
         onSound()
         try {
-            metronomeBeats(
+            metronomeSteps(
                 bpm = { latestBpm },
                 beatsPerMeasure = { latestBeats },
-            ).collect { beat -> currentBeat = beat }
+                pattern = { latestPattern },
+            ).collect { step -> currentStep = step }
         } finally {
-            currentBeat = -1
+            currentStep = -1
         }
+    }
+
+    val currentBeat = when {
+        currentStep < 0 -> -1
+        strumPattern == StrumPattern.None -> currentStep
+        else -> (currentStep / strumPattern.subdivisionsPerBeat) % timeSignature.beats
     }
 
     val rootModifier = if (isPlaying) modifier.keepScreenOn() else modifier
     MetronomeContent(
         bpm = bpm,
         timeSignature = timeSignature,
+        strumPattern = strumPattern,
         isPlaying = isPlaying,
         currentBeat = currentBeat,
+        currentStep = currentStep,
         onBpmChange = { onBpmChange(it.coerceIn(MIN_BPM, MAX_BPM)) },
-        onTimeSignatureChange = onTimeSignatureChange,
+        onTimeSignatureChange = { choice ->
+            if (strumPattern.timeSignature != null && strumPattern.timeSignature != choice) {
+                onStrumPatternChange(StrumPattern.None)
+            }
+            onTimeSignatureChange(choice)
+        },
+        onStrumPatternChange = { choice ->
+            choice.timeSignature?.let(onTimeSignatureChange)
+            onStrumPatternChange(choice)
+        },
         onTap = {
             tapTempo.tap(SystemClock.elapsedRealtime())?.let(onBpmChange)
         },
@@ -150,16 +173,20 @@ fun MetronomeScreen(
 private fun MetronomeContent(
     bpm: Int,
     timeSignature: TimeSignature,
+    strumPattern: StrumPattern,
     isPlaying: Boolean,
     currentBeat: Int,
+    currentStep: Int,
     onBpmChange: (Int) -> Unit,
     onTimeSignatureChange: (TimeSignature) -> Unit,
+    onStrumPatternChange: (StrumPattern) -> Unit,
     onTap: () -> Unit,
     onTogglePlay: () -> Unit,
     onBack: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     var showSignatureDialog by remember { mutableStateOf(false) }
+    var showPatternDialog by remember { mutableStateOf(false) }
 
     Column(modifier.fillMaxSize()) {
         MetronomeHeader(onBack = onBack)
@@ -181,14 +208,19 @@ private fun MetronomeContent(
                     )
                     Column(
                         Modifier.weight(1f).verticalScroll(rememberScrollState()),
-                        verticalArrangement = Arrangement.spacedBy(20.dp),
+                        verticalArrangement = Arrangement.spacedBy(16.dp),
                         horizontalAlignment = Alignment.CenterHorizontally,
                     ) {
                         BpmStepper(bpm = bpm, onBpmChange = onBpmChange)
                         BeatRow(beats = timeSignature.beats, currentBeat = currentBeat)
-                        TimeSignaturePill(
+                        if (strumPattern != StrumPattern.None) {
+                            StrumPatternRow(pattern = strumPattern, currentStep = currentStep)
+                        }
+                        MetronomeSelectorRow(
                             timeSignature = timeSignature,
-                            onClick = { showSignatureDialog = true },
+                            strumPattern = strumPattern,
+                            onSignatureClick = { showSignatureDialog = true },
+                            onPatternClick = { showPatternDialog = true },
                         )
                     }
                 }
@@ -198,7 +230,7 @@ private fun MetronomeContent(
                     .coerceAtLeast(210.dp)
                 val dialAndBeats = @Composable {
                     Column(
-                        verticalArrangement = Arrangement.spacedBy(20.dp),
+                        verticalArrangement = Arrangement.spacedBy(16.dp),
                         horizontalAlignment = Alignment.CenterHorizontally,
                     ) {
                         TempoDial(
@@ -210,6 +242,9 @@ private fun MetronomeContent(
                             onTap = onTap,
                         )
                         BeatRow(beats = timeSignature.beats, currentBeat = currentBeat)
+                        if (strumPattern != StrumPattern.None) {
+                            StrumPatternRow(pattern = strumPattern, currentStep = currentStep)
+                        }
                     }
                 }
                 if (isShort) {
@@ -223,9 +258,11 @@ private fun MetronomeContent(
                     ) {
                         BpmStepper(bpm = bpm, onBpmChange = onBpmChange)
                         dialAndBeats()
-                        TimeSignaturePill(
+                        MetronomeSelectorRow(
                             timeSignature = timeSignature,
-                            onClick = { showSignatureDialog = true },
+                            strumPattern = strumPattern,
+                            onSignatureClick = { showSignatureDialog = true },
+                            onPatternClick = { showPatternDialog = true },
                         )
                         Spacer(Modifier.size(8.dp))
                     }
@@ -240,9 +277,11 @@ private fun MetronomeContent(
                         Spacer(Modifier.weight(1f))
                         dialAndBeats()
                         Spacer(Modifier.weight(1f))
-                        TimeSignaturePill(
+                        MetronomeSelectorRow(
                             timeSignature = timeSignature,
-                            onClick = { showSignatureDialog = true },
+                            strumPattern = strumPattern,
+                            onSignatureClick = { showSignatureDialog = true },
+                            onPatternClick = { showPatternDialog = true },
                         )
                         Spacer(Modifier.size(16.dp))
                     }
@@ -259,6 +298,17 @@ private fun MetronomeContent(
                 showSignatureDialog = false
             },
             onDismiss = { showSignatureDialog = false },
+        )
+    }
+
+    if (showPatternDialog) {
+        StrumPatternDialog(
+            selected = strumPattern,
+            onSelect = { choice ->
+                onStrumPatternChange(choice)
+                showPatternDialog = false
+            },
+            onDismiss = { showPatternDialog = false },
         )
     }
 }
@@ -527,6 +577,51 @@ private fun BeatRow(beats: Int, currentBeat: Int) {
 }
 
 @Composable
+private fun StrumPatternRow(pattern: StrumPattern, currentStep: Int) {
+    val colors = MaterialTheme.colorScheme
+    Row(
+        horizontalArrangement = Arrangement.spacedBy(6.dp, Alignment.CenterHorizontally),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        pattern.strokes.forEachIndexed { index, stroke ->
+            val isActive = index == currentStep
+            val bg = if (isActive) colors.primary else colors.surfaceVariant
+            val fg = if (isActive) colors.onPrimary else colors.onSurface
+            Box(
+                Modifier
+                    .size(30.dp)
+                    .background(bg, RoundedCornerShape(8.dp)),
+                contentAlignment = Alignment.Center,
+            ) {
+                Text(
+                    stroke.symbol,
+                    color = fg,
+                    style = MaterialTheme.typography.titleSmall,
+                    fontWeight = if (isActive) FontWeight.Bold else FontWeight.Medium,
+                    textAlign = TextAlign.Center,
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun MetronomeSelectorRow(
+    timeSignature: TimeSignature,
+    strumPattern: StrumPattern,
+    onSignatureClick: () -> Unit,
+    onPatternClick: () -> Unit,
+) {
+    Row(
+        horizontalArrangement = Arrangement.spacedBy(16.dp, Alignment.CenterHorizontally),
+        verticalAlignment = Alignment.Top,
+    ) {
+        TimeSignaturePill(timeSignature = timeSignature, onClick = onSignatureClick)
+        StrumPatternPill(pattern = strumPattern, onClick = onPatternClick)
+    }
+}
+
+@Composable
 private fun TimeSignaturePill(timeSignature: TimeSignature, onClick: () -> Unit) {
     val colors = MaterialTheme.colorScheme
     Column(
@@ -541,13 +636,43 @@ private fun TimeSignaturePill(timeSignature: TimeSignature, onClick: () -> Unit)
         ) {
             Text(
                 stringResource(timeSignature.label),
-                Modifier.padding(horizontal = 32.dp, vertical = 8.dp),
+                Modifier.padding(horizontal = 24.dp, vertical = 8.dp),
                 style = MaterialTheme.typography.titleMedium,
                 fontWeight = FontWeight.Medium,
             )
         }
         Text(
             stringResource(R.string.metronome_time_signature),
+            color = colors.onSurfaceVariant,
+            style = MaterialTheme.typography.bodyMedium,
+        )
+    }
+}
+
+@Composable
+private fun StrumPatternPill(pattern: StrumPattern, onClick: () -> Unit) {
+    val colors = MaterialTheme.colorScheme
+    val isActive = pattern != StrumPattern.None
+    Column(
+        verticalArrangement = Arrangement.spacedBy(8.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+    ) {
+        Surface(
+            onClick = onClick,
+            shape = CircleShape,
+            color = if (isActive) colors.primaryContainer else Color.Transparent,
+            border = BorderStroke(1.5.dp, if (isActive) colors.primary else colors.onSurface),
+        ) {
+            Text(
+                stringResource(pattern.label),
+                Modifier.padding(horizontal = 20.dp, vertical = 8.dp),
+                style = MaterialTheme.typography.titleMedium,
+                fontWeight = FontWeight.Medium,
+                maxLines = 1,
+            )
+        }
+        Text(
+            stringResource(R.string.metronome_strum_pattern),
             color = colors.onSurfaceVariant,
             style = MaterialTheme.typography.bodyMedium,
         )
@@ -596,6 +721,68 @@ private fun TimeSignatureDialog(
     )
 }
 
+@Composable
+private fun StrumPatternDialog(
+    selected: StrumPattern,
+    onSelect: (StrumPattern) -> Unit,
+    onDismiss: () -> Unit,
+) {
+    val colors = MaterialTheme.colorScheme
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        confirmButton = {
+            TextButton(onClick = onDismiss) { Text(stringResource(R.string.tuner_done)) }
+        },
+        title = { Text(stringResource(R.string.metronome_strum_pattern)) },
+        text = {
+            Column(
+                Modifier.verticalScroll(rememberScrollState()),
+                verticalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                for (choice in StrumPattern.entries) {
+                    val isSelected = choice == selected
+                    Surface(
+                        selected = isSelected,
+                        onClick = { onSelect(choice) },
+                        shape = MaterialTheme.shapes.medium,
+                        color = if (isSelected) colors.primaryContainer else colors.surfaceVariant,
+                        contentColor = colors.onSurface,
+                        modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
+                    ) {
+                        Column(Modifier.padding(horizontal = 16.dp, vertical = 10.dp)) {
+                            Row(
+                                Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                                verticalAlignment = Alignment.CenterVertically,
+                            ) {
+                                Text(
+                                    stringResource(choice.label),
+                                    style = MaterialTheme.typography.titleMedium,
+                                )
+                                choice.timeSignature?.let { sig ->
+                                    Text(
+                                        stringResource(sig.label),
+                                        color = colors.onSurfaceVariant,
+                                        style = MaterialTheme.typography.bodySmall,
+                                    )
+                                }
+                            }
+                            if (choice.strokes.isNotEmpty()) {
+                                Text(
+                                    choice.strokes.joinToString(" ") { it.symbol },
+                                    color = colors.onSurfaceVariant,
+                                    style = MaterialTheme.typography.bodyMedium,
+                                )
+                            }
+                        }
+                    }
+                }
+            }
+        },
+        containerColor = colors.surfaceContainer,
+    )
+}
+
 @Preview(showBackground = true)
 @Composable
 private fun MetronomeScreenPreview() {
@@ -604,10 +791,13 @@ private fun MetronomeScreenPreview() {
             MetronomeContent(
                 bpm = DEFAULT_BPM,
                 timeSignature = TimeSignature.FourFour,
+                strumPattern = StrumPattern.Campfire,
                 isPlaying = false,
                 currentBeat = -1,
+                currentStep = -1,
                 onBpmChange = {},
                 onTimeSignatureChange = {},
+                onStrumPatternChange = {},
                 onTap = {},
                 onTogglePlay = {},
                 onBack = {},
