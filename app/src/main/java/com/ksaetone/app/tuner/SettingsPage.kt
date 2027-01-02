@@ -3,6 +3,7 @@ package com.ksaetone.app.tuner
 import androidx.annotation.StringRes
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
@@ -42,6 +43,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
+import com.ksaetone.app.AppLanguage
 import com.ksaetone.app.R
 import com.ksaetone.app.ui.theme.KsaeToneTheme
 
@@ -61,13 +63,16 @@ fun SettingsPage(
     tuning: Tuning,
     a4: Int,
     hasChime: Boolean,
+    language: AppLanguage,
     onTuningClick: () -> Unit,
     onA4Change: (Int) -> Unit,
     onChimeChange: (Boolean) -> Unit,
+    onLanguageChange: (AppLanguage) -> Unit,
     onBack: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     var isCalibrating by rememberSaveable { mutableStateOf(false) }
+    var isChoosingLanguage by rememberSaveable { mutableStateOf(false) }
     TunerPage(stringResource(R.string.settings), onBack, modifier) {
         Text(
             stringResource(R.string.settings_general),
@@ -76,6 +81,12 @@ fun SettingsPage(
                 .semantics { heading() },
             style = MaterialTheme.typography.titleSmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+        HorizontalDivider()
+        ValueRow(
+            stringResource(R.string.settings_language),
+            stringResource(language.label),
+            onClick = { isChoosingLanguage = true },
         )
         HorizontalDivider()
         ValueRow(
@@ -99,6 +110,16 @@ fun SettingsPage(
         HorizontalDivider()
     }
     if (isCalibrating) CalibrateDialog(a4, onA4Change, onDone = { isCalibrating = false })
+    if (isChoosingLanguage) {
+        LanguageDialog(
+            selected = language,
+            onSelect = { choice ->
+                isChoosingLanguage = false
+                onLanguageChange(choice)
+            },
+            onDismiss = { isChoosingLanguage = false },
+        )
+    }
 }
 
 /** A row that shows its [value] and opens something to change it. */
@@ -185,6 +206,48 @@ private fun PitchStep(
     }
 }
 
+@Composable
+private fun LanguageDialog(
+    selected: AppLanguage,
+    onSelect: (AppLanguage) -> Unit,
+    onDismiss: () -> Unit,
+) {
+    val colors = MaterialTheme.colorScheme
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        confirmButton = {
+            TextButton(onClick = onDismiss) { Text(stringResource(R.string.tuner_done)) }
+        },
+        title = { Text(stringResource(R.string.settings_language)) },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                for (choice in AppLanguage.entries) {
+                    val isSelected = choice == selected
+                    Surface(
+                        selected = isSelected,
+                        onClick = { onSelect(choice) },
+                        shape = MaterialTheme.shapes.medium,
+                        color = if (isSelected) colors.primaryContainer else colors.surfaceVariant,
+                        contentColor = colors.onSurface,
+                        modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
+                    ) {
+                        Box(
+                            Modifier.padding(horizontal = 16.dp, vertical = 12.dp),
+                            contentAlignment = Alignment.CenterStart,
+                        ) {
+                            Text(
+                                stringResource(choice.label),
+                                style = MaterialTheme.typography.titleMedium,
+                            )
+                        }
+                    }
+                }
+            }
+        },
+        containerColor = colors.surfaceContainer,
+    )
+}
+
 @Preview(showBackground = true)
 @Composable
 private fun SettingsPagePreview() {
@@ -194,9 +257,11 @@ private fun SettingsPagePreview() {
                 tuning = Tuning.Standard,
                 a4 = STANDARD_A4,
                 hasChime = true,
+                language = AppLanguage.System,
                 onTuningClick = {},
                 onA4Change = {},
                 onChimeChange = {},
+                onLanguageChange = {},
                 onBack = {},
             )
         }

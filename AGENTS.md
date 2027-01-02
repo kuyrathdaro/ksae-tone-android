@@ -8,7 +8,8 @@ chord library, which also checks how you play a chord.
   synthesizes Acoustic/Electric Karplus–Strong guitar tones (`TunerSounds.kt`), optional recorded
   guitar samples from `app/src/main/assets/guitar_sounds/` (`GuitarSampleBank.kt`), and metronome
   clicks (`Metronome.kt`).
-- `chords/` turns those samples into timed chords.
+- `chords/` turns those samples into timed chords (`OnnxChordDetector.kt` supports both legacy
+  25-class models and structured `root_logits`/`quality_logits`/`bass_logits` Basic/Rich models).
   It also has the finger shapes of the chord library, transpose/capo helpers (`ChordTranspose.kt`),
   chord-progression drills (`ChordTrainer.kt`), and `NoteDetector`, which finds the notes of a strum
   by comparing spectra, without a model.
@@ -22,7 +23,8 @@ chord library, which also checks how you play a chord.
   `TunerScreen` connects them.
 - `MicrophoneAccess.kt` asks for the microphone, for the tuner and the chord check. The sound is
   never stored or sent anywhere.
-- `GuitarSettings` keeps what the user has set. The settings page opens from the gear on every tab.
+- `GuitarSettings` keeps what the user has set, and `AppLanguage.kt` handles System / English /
+  Khmer (`values-km/`) language switching. The settings page opens from the gear on every tab.
 - `art/logo.py` draws the app's logo and makes the launcher icon. Change the logo there, not in the
   files it makes. The guitars do not have the logo on them.
 

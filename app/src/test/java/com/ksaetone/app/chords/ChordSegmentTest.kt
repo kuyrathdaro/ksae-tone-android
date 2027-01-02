@@ -50,4 +50,101 @@ class ChordSegmentTest {
             "model": {}, "metrics": {}}"""
         assertEquals(ModelConfig(listOf("N", "C"), 22_050, 2_048), ModelConfig.parse(json))
     }
+
+    @Test
+    fun `reads structured v2 model settings`() {
+        val json = """{
+            "vocab": {
+                "roots": ["N", "C", "G"],
+                "qualities": ["N", "maj", "min", "7", "maj7", "hdim7"],
+                "basses": ["N", "C", "G"]
+            },
+            "features": {"sample_rate": 22050, "hop_length": 2048},
+            "model": {},
+            "metrics": {}
+        }"""
+        val config = ModelConfig.parse(json)
+        assertEquals(22_050, config.sampleRate)
+        assertEquals(2_048, config.hopLength)
+        assertEquals(
+            StructuredVocab(
+                roots = listOf("N", "C", "G"),
+                qualities = listOf("N", "maj", "min", "7", "maj7", "hdim7"),
+                basses = listOf("N", "C", "G"),
+            ),
+            config.vocab,
+        )
+    }
+
+    @Test
+    fun `decodes structured logits with basic probability merging and rich slash chords`() {
+        val vocab = StructuredVocab(
+            roots = listOf("N", "C", "G", "B"),
+            qualities = listOf("N", "maj", "min", "7", "maj7", "hdim7"),
+            basses = listOf("N", "C", "G", "B"),
+        )
+        // Single frame where maj (0.31) + 7 (0.28) + maj7 (0.21) beat min (0.20) in Basic mode.
+        val rootLogits = floatArrayOf(-10f, 10f, -10f, -10f)
+        val qualLogits = floatArrayOf(-10f, 0.4f, 0.0f, 0.3f, 0.05f, -10f)
+        // Bass B has high probability (!= root C) -> rich chord should be C/B.
+        val bassLogits = floatArrayOf(-10f, -10f, -10f, 10f)
+        val (basic, rich) = decodeStructuredFrames(
+            rootLogits, qualLogits, bassLogits, frames = 1, vocab = vocab, smoothFrames = 1,
+        )
+        assertEquals(listOf("C"), basic)
+        assertEquals(listOf("C/B"), rich)
+
+        // When bass is below threshold, slash note is omitted.
+        val lowBass = floatArrayOf(0.1f, 0.1f, 0.1f, 0.2f)
+        val (_, noSlash) = decodeStructuredFrames(
+            rootLogits, qualLogits, lowBass, frames = 1, vocab = vocab,
+            smoothFrames = 1, bassThreshold = 0.5f,
+        )
+        assertEquals(listOf("C"), noSlash)
+
+        // Half-diminished quality formats as m7b5 in rich mode and minor in basic mode.
+        val hdimRoot = floatArrayOf(-10f, -10f, -10f, 10f)
+        val hdimQual = floatArrayOf(-10f, -10f, -10f, -10f, -10f, 10f)
+        val hdimBass = floatArrayOf(-10f, -10f, -10f, 10f) // same as root -> no slash
+        val (hdimBasic, hdimRich) = decodeStructuredFrames(
+            hdimRoot, hdimQual, hdimBass, frames = 1, vocab = vocab, smoothFrames = 1,
+        )
+        assertEquals(listOf("Bm"), hdimBasic)
+        assertEquals(listOf("Bm7b5"), hdimRich)
+
+        // Triangular smoothing absorbs an isolated 1-frame spike inside a C run.
+        val rSpike = floatArrayOf(
+            -10f, 10f, -10f, -10f,
+            -10f, 10f, -10f, -10f,
+            -10f, -10f, 10f, -10f,
+            -10f, 10f, -10f, -10f,
+            -10f, 10f, -10f, -10f,
+        )
+        val qStable = FloatArray(5 * 6) { if (it % 6 == 1) 10f else -10f }
+        val bStable = FloatArray(5 * 4) { if (it % 4 == 1) 10f else -10f }
+        val (smoothedBasic, _) = decodeStructuredFrames(
+            rSpike, qStable, bStable, frames = 5, vocab = vocab, smoothFrames = 5,
+        )
+        assertEquals(listOf("C", "C", "C", "C", "C"), smoothedBasic)
+    }
+
+    @Test
+    fun `merges structured segments and absorbs short transients`() {
+        val basic = listOf("C", "C", "C", "C", "G", "C", "C", "C", "C", "Am", "Am", "Am", "Am")
+        val rich = listOf("Cmaj7", "Cmaj7", "Cmaj7", "Cmaj7", "G7", "Cmaj7", "Cmaj7", "Cmaj7", "Cmaj7", "Am", "Am", "Am", "Am")
+        val merged = segmentsFromStructuredFrames(
+            basicLabels = basic,
+            richLabels = rich,
+            frameSeconds = 0.25,
+            songSeconds = 3.25,
+            minDuration = 0.35,
+        )
+        assertEquals(
+            listOf(
+                ChordSegment(0.0, 2.125, "C", "Cmaj7"),
+                ChordSegment(2.125, 3.25, "Am", "Am"),
+            ),
+            merged,
+        )
+    }
 }
