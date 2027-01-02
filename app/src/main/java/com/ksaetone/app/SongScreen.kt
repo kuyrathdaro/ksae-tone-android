@@ -40,6 +40,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableDoubleStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -55,6 +56,7 @@ import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.ksaetone.app.audio.MAX_SONG_MINUTES
+import com.ksaetone.app.chords.AnalysisMode
 import com.ksaetone.app.chords.ChordSegment
 import com.ksaetone.app.chords.ChordShape
 import com.ksaetone.app.chords.FRETBOARD_RATIO
@@ -68,6 +70,7 @@ import com.ksaetone.app.chords.nextChordIndex
 import com.ksaetone.app.chords.shapes
 import com.ksaetone.app.chords.suggestCapo
 import com.ksaetone.app.chords.transposeChordLabel
+import com.ksaetone.app.tuner.AnalysisModeDialog
 import com.ksaetone.app.tuner.SettingsButton
 import com.ksaetone.app.ui.theme.KsaeToneTheme
 import java.util.Locale
@@ -81,36 +84,50 @@ fun SongScreen(
     speed: Float,
     capo: Int,
     spelling: Spelling,
+    analysisMode: AnalysisMode,
     position: () -> Double,
     onChooseSong: () -> Unit,
     onTogglePlay: () -> Unit,
     onSeek: (Double) -> Unit,
     onSpeedChange: (Float) -> Unit,
     onCapoChange: (Int) -> Unit,
+    onAnalysisModeChange: (AnalysisMode) -> Unit,
     onSettingsClick: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
+    var isChoosingMode by rememberSaveable { mutableStateOf(false) }
     val rootModifier = if (isPlaying) modifier.keepScreenOn() else modifier
     Column(
         modifier = rootModifier.fillMaxSize().padding(start = 16.dp, end = 16.dp, bottom = 16.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
-        // Lines up with the gear of the other tabs, closer to the edge than the rest.
-        SettingsButton(
-            onSettingsClick,
-            Modifier.align(Alignment.End).padding(top = 8.dp).offset(x = 12.dp),
-        )
+        // Keep the gear lined up with the other tabs, with the analysis mode chip on the left.
+        Row(
+            Modifier.fillMaxWidth().padding(top = 8.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            AnalysisModeChip(analysisMode, onClick = { isChoosingMode = true })
+            Spacer(Modifier.weight(1f))
+            SettingsButton(onSettingsClick, Modifier.offset(x = 12.dp))
+        }
         when (state) {
             SongState.Empty -> Message(stringResource(R.string.intro), Modifier.weight(1f))
 
             is SongState.Analyzing -> {
-                Message(stringResource(R.string.analyzing, state.title), Modifier.weight(1f))
+                val analyzingRes = if (state.isOnline) R.string.analyzing_online else R.string.analyzing
+                Message(stringResource(analyzingRes, state.title), Modifier.weight(1f))
                 LinearProgressIndicator(Modifier.fillMaxWidth())
             }
 
-            is SongState.Failed ->
-                Message(stringResource(state.message, MAX_SONG_MINUTES), Modifier.weight(1f))
+            is SongState.Failed -> {
+                val errorText = if (state.message == R.string.error_too_long) {
+                    stringResource(state.message, MAX_SONG_MINUTES)
+                } else {
+                    stringResource(state.message)
+                }
+                Message(errorText, Modifier.weight(1f))
+            }
 
             is SongState.Ready -> Song(
                 song = state,
@@ -127,6 +144,41 @@ fun SongScreen(
             )
         }
         OutlinedButton(onClick = onChooseSong) { Text(stringResource(R.string.choose_song)) }
+    }
+    if (isChoosingMode) {
+        AnalysisModeDialog(
+            selected = analysisMode,
+            onSelect = { choice ->
+                isChoosingMode = false
+                onAnalysisModeChange(choice)
+            },
+            onDismiss = { isChoosingMode = false },
+        )
+    }
+}
+
+@Composable
+private fun AnalysisModeChip(mode: AnalysisMode, onClick: () -> Unit) {
+    val colors = MaterialTheme.colorScheme
+    val label = stringResource(mode.label)
+    val description = stringResource(R.string.analysis_mode_action, label)
+    Surface(
+        onClick = onClick,
+        shape = CircleShape,
+        color = if (mode == AnalysisMode.Online) colors.primaryContainer else colors.surfaceVariant,
+        contentColor = colors.onSurface,
+    ) {
+        Box(
+            Modifier.heightIn(min = 36.dp).padding(horizontal = 14.dp),
+            contentAlignment = Alignment.Center,
+        ) {
+            Text(
+                label,
+                Modifier.clearAndSetSemantics { contentDescription = description },
+                style = MaterialTheme.typography.labelLarge,
+                maxLines = 1,
+            )
+        }
     }
 }
 
@@ -173,13 +225,18 @@ private fun Song(
     }
     val duration = song.seconds.toFloat()
     val suggestedCapo = remember(song) { suggestCapo(song.chords) }
-    val currentLabel = song.chords.getOrNull(current)?.chord
-    val currentChord = remember(currentLabel, capo) {
+    val hasRichChords = remember(song) { song.chords.any { it.richChord != it.chord } }
+    var showRich by rememberSaveable(song.title) { mutableStateOf(true) }
+    val useRich = hasRichChords && showRich
+    val currentSegment = song.chords.getOrNull(current)
+    val currentLabel = currentSegment?.label(useRich)
+    val currentChord = remember(currentSegment, currentLabel, capo) {
         currentLabel?.let { chordForCapo(it, capo) }
+            ?: currentSegment?.chord?.let { chordForCapo(it, capo) }
     }
     val currentShape = remember(currentChord) { currentChord?.shapes()?.firstOrNull() }
-    val nextIndex = remember(song, current) { nextChordIndex(song.chords, current) }
-    val nextLabel = song.chords.getOrNull(nextIndex)?.chord
+    val nextIndex = remember(song, current, useRich) { nextChordIndex(song.chords, current, useRich) }
+    val nextLabel = song.chords.getOrNull(nextIndex)?.label(useRich)
 
     val slider = @Composable {
         PlaybackSlider(
@@ -216,7 +273,7 @@ private fun Song(
                     horizontalAlignment = Alignment.CenterHorizontally,
                 ) {
                     SongTitle(song.title)
-                    if (song.isSample) SampleNotice()
+                    if (song.isSample) SampleNotice() else ChordSourceCaption(song.source)
                     CurrentChordHero(
                         currentLabel = currentLabel,
                         nextLabel = nextLabel,
@@ -225,7 +282,16 @@ private fun Song(
                         spelling = spelling,
                         diagramHeight = 104.dp,
                     )
-                    PracticeControls(speed, capo, suggestedCapo, onSpeedChange, onCapoChange)
+                    PracticeControls(
+                        speed = speed,
+                        capo = capo,
+                        suggestedCapo = suggestedCapo,
+                        hasRichChords = hasRichChords,
+                        showRich = useRich,
+                        onSpeedChange = onSpeedChange,
+                        onCapoChange = onCapoChange,
+                        onToggleRich = { showRich = !showRich },
+                    )
                     slider()
                     playbackRow()
                 }
@@ -234,6 +300,7 @@ private fun Song(
                     current,
                     capo,
                     spelling,
+                    useRich,
                     seek,
                     Modifier.weight(1f).fillMaxHeight(),
                 )
@@ -251,7 +318,7 @@ private fun Song(
                 horizontalAlignment = Alignment.CenterHorizontally,
             ) {
                 SongTitle(song.title)
-                if (song.isSample) SampleNotice()
+                if (song.isSample) SampleNotice() else ChordSourceCaption(song.source)
                 CurrentChordHero(
                     currentLabel = currentLabel,
                     nextLabel = nextLabel,
@@ -260,9 +327,18 @@ private fun Song(
                     spelling = spelling,
                     diagramHeight = if (isShort) 96.dp else 116.dp,
                 )
-                PracticeControls(speed, capo, suggestedCapo, onSpeedChange, onCapoChange)
+                PracticeControls(
+                    speed = speed,
+                    capo = capo,
+                    suggestedCapo = suggestedCapo,
+                    hasRichChords = hasRichChords,
+                    showRich = useRich,
+                    onSpeedChange = onSpeedChange,
+                    onCapoChange = onCapoChange,
+                    onToggleRich = { showRich = !showRich },
+                )
                 val gridModifier = if (isShort) Modifier.height(156.dp) else Modifier.weight(1f)
-                ChordGrid(song.chords, current, capo, spelling, seek, gridModifier)
+                ChordGrid(song.chords, current, capo, spelling, useRich, seek, gridModifier)
                 slider()
                 playbackRow()
             }
@@ -345,8 +421,11 @@ private fun PracticeControls(
     speed: Float,
     capo: Int,
     suggestedCapo: Int,
+    hasRichChords: Boolean,
+    showRich: Boolean,
     onSpeedChange: (Float) -> Unit,
     onCapoChange: (Int) -> Unit,
+    onToggleRich: () -> Unit,
 ) {
     val colors = MaterialTheme.colorScheme
     val speedText = formatSpeed(speed)
@@ -378,6 +457,30 @@ private fun PracticeControls(
             }
         }
         CapoStepper(capo, onCapoChange)
+        if (hasRichChords) {
+            val modeLabel = stringResource(
+                if (showRich) R.string.song_chords_rich else R.string.song_chords_basic,
+            )
+            val modeDescription = stringResource(R.string.song_chords_mode_action, modeLabel)
+            Surface(
+                onClick = onToggleRich,
+                shape = CircleShape,
+                color = if (showRich) colors.primaryContainer else colors.surfaceVariant,
+                contentColor = colors.onSurface,
+            ) {
+                Box(
+                    Modifier.heightIn(min = 40.dp).padding(horizontal = 14.dp),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Text(
+                        modeLabel,
+                        Modifier.clearAndSetSemantics { contentDescription = modeDescription },
+                        style = MaterialTheme.typography.labelLarge,
+                        maxLines = 1,
+                    )
+                }
+            }
+        }
         if (suggestedCapo > 0 && capo != suggestedCapo) {
             Surface(
                 onClick = { onCapoChange(suggestedCapo) },
@@ -484,6 +587,7 @@ private fun ChordGrid(
     current: Int,
     capo: Int,
     spelling: Spelling,
+    showRich: Boolean,
     onSeek: (Double) -> Unit,
     modifier: Modifier = Modifier,
 ) {
@@ -518,9 +622,11 @@ private fun ChordGrid(
                     horizontalAlignment = Alignment.CenterHorizontally,
                 ) {
                     Text(
-                        displayChordName(segment.chord, capo, spelling),
+                        displayChordName(segment.label(showRich), capo, spelling),
+                        Modifier.padding(horizontal = 4.dp),
                         style = MaterialTheme.typography.titleMedium,
                         maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
                     )
                     Text(time(segment.startSeconds), style = MaterialTheme.typography.labelSmall)
                 }
@@ -528,6 +634,8 @@ private fun ChordGrid(
         }
     }
 }
+
+private fun ChordSegment.label(rich: Boolean): String = if (rich) richChord else chord
 
 @Composable
 private fun displayChordName(chord: String, capo: Int, spelling: Spelling): String =
@@ -552,6 +660,21 @@ private fun formatSpeed(speed: Float): String = when {
 
 private fun time(seconds: Double): String = DateUtils.formatElapsedTime(seconds.toLong())
 
+@Composable
+private fun ChordSourceCaption(source: ChordSource) {
+    val label = when (source) {
+        ChordSource.Online -> R.string.song_source_online
+        ChordSource.OnDevice -> R.string.song_source_on_device
+        ChordSource.Sample -> return
+    }
+    Text(
+        stringResource(label),
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
+        style = MaterialTheme.typography.labelMedium,
+        maxLines = 1,
+    )
+}
+
 @Preview(showBackground = true)
 @Composable
 private fun SongScreenPreview() {
@@ -569,12 +692,14 @@ private fun SongScreenPreview() {
             speed = 0.85f,
             capo = 0,
             spelling = Spelling.Sharps,
+            analysisMode = AnalysisMode.Auto,
             position = { 2.5 },
             onChooseSong = {},
             onTogglePlay = {},
             onSeek = {},
             onSpeedChange = {},
             onCapoChange = {},
+            onAnalysisModeChange = {},
             onSettingsClick = {},
         )
     }

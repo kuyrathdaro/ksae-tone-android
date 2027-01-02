@@ -9,11 +9,14 @@ fun GuitarChord.transpose(semitones: Int): GuitarChord =
 
 /**
  * The chord shape to play with a capo on [capo] so that it sounds like [label], or null for
- * [NO_CHORD] and labels that are not in the chord library.
+ * [NO_CHORD] and labels that are not in the chord library. Slash chords (e.g. `G/B`) fall back
+ * to their main chord shape.
  */
 fun chordForCapo(label: String, capo: Int): GuitarChord? {
     if (label == NO_CHORD) return null
-    val chord = findChord(label) ?: return null
+    val direct = findChord(label)
+    val chord = direct ?: SLASH_CHORD.matchEntire(label)?.let { findChord(it.groupValues[1]) }
+        ?: return null
     return if (capo == 0) chord else chord.transpose(-capo)
 }
 
@@ -27,7 +30,9 @@ fun transposeChordLabel(
     spelling: Spelling = Spelling.Sharps,
 ): String {
     if (label == NO_CHORD) return label
-    chordForCapo(label, capo)?.let { return spelling.nameOf(it) }
+    findChord(label)?.let { chord ->
+        return spelling.nameOf(if (capo == 0) chord else chord.transpose(-capo))
+    }
     if (capo == 0) return label
     val slash = SLASH_CHORD.matchEntire(label)
     if (slash != null) {
@@ -76,12 +81,13 @@ fun suggestCapo(segments: List<ChordSegment>): Int {
  * Index of the next distinct sounding chord after [current], skipping [NO_CHORD] segments and
  * repeats of the current chord, or -1 if none remain.
  */
-fun nextChordIndex(segments: List<ChordSegment>, current: Int): Int {
+fun nextChordIndex(segments: List<ChordSegment>, current: Int, rich: Boolean = false): Int {
     if (segments.isEmpty()) return -1
-    val currentChord = segments.getOrNull(current)?.chord
+    fun labelOf(segment: ChordSegment) = if (rich) segment.richChord else segment.chord
+    val currentChord = segments.getOrNull(current)?.let(::labelOf)
     val start = if (current < 0) 0 else current + 1
     for (i in start until segments.size) {
-        val chord = segments[i].chord
+        val chord = labelOf(segments[i])
         if (chord != NO_CHORD && chord != currentChord) return i
     }
     return -1

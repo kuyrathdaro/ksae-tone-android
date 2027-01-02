@@ -10,11 +10,13 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.LocalContext
 import androidx.core.content.edit
+import com.ksaetone.app.chords.AnalysisMode
 import com.ksaetone.app.chords.ChordLevel
 import com.ksaetone.app.chords.Spelling
 import com.ksaetone.app.tuner.GuitarType
 import com.ksaetone.app.tuner.STANDARD_A4
 import com.ksaetone.app.tuner.Tuning
+import java.util.UUID
 
 /** What the user has set about their guitar, kept until they change it. All tabs share it. */
 class GuitarSettings(private val saved: SharedPreferences) {
@@ -33,6 +35,16 @@ class GuitarSettings(private val saved: SharedPreferences) {
         Spelling.entries.find { it.name == saved.getString(SPELLING, null) } ?: Spelling.Sharps
     )
     private var chimeState by mutableStateOf(saved.getBoolean(CHIME, true))
+    private var analysisModeState by mutableStateOf(
+        AnalysisMode.fromSavedName(saved.getString(ANALYSIS_MODE, null))
+    )
+    private var customApiUrlState by mutableStateOf(
+        saved.getString(CUSTOM_API_URL, "").orEmpty()
+    )
+
+    /** Stable random client ID for API daily quota tracking. */
+    val clientId: String = saved.getString(CLIENT_ID, null)?.takeIf { it.isNotBlank() }
+        ?: UUID.randomUUID().toString().also { id -> saved.edit { putString(CLIENT_ID, id) } }
 
     /** Which headstock the tuner shows. */
     var type: GuitarType
@@ -82,6 +94,23 @@ class GuitarSettings(private val saved: SharedPreferences) {
             saved.edit { putBoolean(CHIME, value) }
         }
 
+    /** How songs are analyzed (Auto, Offline, or Online). */
+    var analysisMode: AnalysisMode
+        get() = analysisModeState
+        set(value) {
+            analysisModeState = value
+            saved.edit { putString(ANALYSIS_MODE, value.name) }
+        }
+
+    /** Optional server URL override (read only in `debug` builds). */
+    var customApiUrl: String
+        get() = customApiUrlState
+        set(value) {
+            val trimmed = value.trim()
+            customApiUrlState = trimmed
+            saved.edit { putString(CUSTOM_API_URL, trimmed) }
+        }
+
     private companion object {
         const val TYPE = "guitar"
         const val TUNING = "tuning"
@@ -89,6 +118,9 @@ class GuitarSettings(private val saved: SharedPreferences) {
         const val CHORD_LEVEL = "chord_level"
         const val SPELLING = "spelling"
         const val CHIME = "chime"
+        const val ANALYSIS_MODE = "analysis_mode"
+        const val CUSTOM_API_URL = "custom_api_url"
+        const val CLIENT_ID = "client_id"
     }
 }
 

@@ -146,12 +146,12 @@ fun ScaleExplorerScreen(
             onSound()
             sound?.cancel()
             val frequency = noteFrequency(midi, settings.a4)
-            sound = scope.launch { playReferenceTone(frequency) }
+            sound = scope.launch { playReferenceTone(frequency, settings.type) }
         },
         onPlayScale = { frequencies ->
             onSound()
             sound?.cancel()
-            sound = scope.launch { playScale(frequencies) }
+            sound = scope.launch { playScale(frequencies, settings.type) }
         },
         onBack = {
             sound?.cancel()
