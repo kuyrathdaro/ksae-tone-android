@@ -55,6 +55,7 @@ private enum class Tool(
     ChordTrainer(R.string.trainer_title, R.string.trainer_help, R.drawable.ic_trainer),
     ScaleExplorer(R.string.scales_title, R.string.scales_help, R.drawable.ic_scales),
     Metronome(R.string.metronome, R.string.metronome_help, R.drawable.ic_metronome),
+    SongRequests(R.string.requests_title, R.string.requests_help, R.drawable.ic_requests),
 }
 
 /**
@@ -70,6 +71,8 @@ fun ToolsScreen(
     onSound: () -> Unit,
     onSettingsClick: () -> Unit,
     modifier: Modifier = Modifier,
+    apiBaseUrl: String = "",
+    appLanguage: AppLanguage = AppLanguage.System,
 ) {
     var tool by rememberSaveable { mutableStateOf<Tool?>(null) }
     // Kept here, so each tool opens with the choice it was closed with.
@@ -125,6 +128,14 @@ fun ToolsScreen(
             timeSignature = timeSignature,
             onTimeSignatureChange = { timeSignature = it },
             onSound = onSound,
+            onBack = close,
+            modifier = modifier,
+        )
+
+        Tool.SongRequests -> SongRequestsScreen(
+            apiBaseUrl = apiBaseUrl,
+            clientId = settings.clientId,
+            appLanguage = appLanguage,
             onBack = close,
             modifier = modifier,
         )

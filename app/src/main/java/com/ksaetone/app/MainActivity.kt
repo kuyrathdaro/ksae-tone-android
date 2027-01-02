@@ -137,6 +137,8 @@ class MainActivity : ComponentActivity() {
                             TabContent(
                                 tab,
                                 settings,
+                                apiBaseUrl = apiBaseUrl,
+                                appLanguage = currentAppLanguage(this@MainActivity),
                                 onAnalysisModeChange = onAnalysisModeChange,
                                 onChooseSong = { picker.launch(arrayOf("audio/*", "video/*")) },
                                 onTuningClick = { isChoosingTuning = true },
@@ -154,6 +156,8 @@ class MainActivity : ComponentActivity() {
     private fun TabContent(
         tab: Tab,
         settings: GuitarSettings,
+        apiBaseUrl: String,
+        appLanguage: AppLanguage,
         onAnalysisModeChange: (AnalysisMode) -> Unit,
         onChooseSong: () -> Unit,
         onTuningClick: () -> Unit,
@@ -198,6 +202,8 @@ class MainActivity : ComponentActivity() {
                 onSound = viewModel::pause,
                 onSettingsClick = onSettingsClick,
                 modifier = modifier,
+                apiBaseUrl = apiBaseUrl,
+                appLanguage = appLanguage,
             )
 
             Tab.Tuner -> TunerScreen(

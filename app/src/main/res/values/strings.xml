@@ -203,4 +203,21 @@
     <string name="ota_check_button">Check for updates</string>
     <string name="ota_download_button">Download %1$s</string>
     <string name="ota_downloading">Downloading model…</string>
+    <string name="requests_title">Song Requests</string>
+    <string name="requests_help">Check your daily quota and request songs for chord review</string>
+    <string name="requests_submit_button">Request a song</string>
+    <string name="requests_refresh">Refresh</string>
+    <string name="requests_empty">No song requests yet.</string>
+    <string name="requests_quota_unlimited">Unlimited daily usage</string>
+    <string name="requests_quota_summary">Analyze %1$d/%2$d · Requests %3$d/%4$d left today</string>
+    <string name="requests_status_pending">Pending</string>
+    <string name="requests_status_approved">Approved</string>
+    <string name="requests_status_done">Done</string>
+    <string name="requests_status_rejected">Rejected</string>
+    <string name="requests_field_title">Song title</string>
+    <string name="requests_field_artist">Artist (optional)</string>
+    <string name="requests_field_link">Link (optional)</string>
+    <string name="requests_field_notes">Notes (optional)</string>
+    <string name="requests_send">Submit</string>
+    <string name="requests_error_limit">Daily song request limit reached. Try again tomorrow.</string>
 </resources>

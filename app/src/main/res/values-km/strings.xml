@@ -203,4 +203,21 @@
     <string name="ota_check_button">ពិនិត្យកំណែថ្មី</string>
     <string name="ota_download_button">ទាញយក %1$s</string>
     <string name="ota_downloading">កំពុងទាញយកម៉ូដែល…</string>
+    <string name="requests_title">សំណើបទចម្រៀង</string>
+    <string name="requests_help">ពិនិត្យកម្រិតប្រើប្រាស់ប្រចាំថ្ងៃ និងស្នើបទចម្រៀង</string>
+    <string name="requests_submit_button">ស្នើបទចម្រៀង</string>
+    <string name="requests_refresh">ផ្ទុកឡើងវិញ</string>
+    <string name="requests_empty">មិនទាន់មានសំណើបទចម្រៀងទេ។</string>
+    <string name="requests_quota_unlimited">ប្រើប្រាស់ប្រចាំថ្ងៃគ្មានដែនកំណត់</string>
+    <string name="requests_quota_summary">វិភាគ %1$d/%2$d · សំណើ %3$d/%4$d នៅសល់ថ្ងៃនេះ</string>
+    <string name="requests_status_pending">រង់ចាំ</string>
+    <string name="requests_status_approved">បានអនុម័ត</string>
+    <string name="requests_status_done">រួចរាល់</string>
+    <string name="requests_status_rejected">បដិសេធ</string>
+    <string name="requests_field_title">ចំណងជើងបទ</string>
+    <string name="requests_field_artist">អ្នកចម្រៀង (មិនបង្ខំ)</string>
+    <string name="requests_field_link">តំណភ្ជាប់ (មិនបង្ខំ)</string>
+    <string name="requests_field_notes">កំណត់ចំណាំ (មិនបង្ខំ)</string>
+    <string name="requests_send">ផ្ញើសំណើ</string>
+    <string name="requests_error_limit">បានដល់កម្រិតស្នើបទប្រចាំថ្ងៃហើយ។ សូមព្យាយាមម្ដងទៀតនៅថ្ងៃស្អែក។</string>
 </resources>
